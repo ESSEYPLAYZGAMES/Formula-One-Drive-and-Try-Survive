@@ -323,13 +323,13 @@ export function cineWarm() { try { sharedR(); } catch (e) { return; } if (!carMo
  * for a line or two.) A shot left out still does what it does to the set (its on) as the next one starts.
  */
 function edit(list) {
-  const talk = (s) => !!(s.sub || s.ask || s.qte || s.low), L = (s) => (s.l ? new THREE.Vector3(s.l[0], s.l[1], s.l[2]) : null);
+  const talk = (s) => !!(s.sub || s.ask || s.qte || s.low || s.keep), L = (s) => (s.l ? new THREE.Vector3(s.l[0], s.l[1], s.l[2]) : null);
   const out = [], pend = []; let vis = 0, last = null;
   for (const s of list) {
     const l = L(s), same = !!(l && last && l.distanceTo(last.l || l) < 3 && last.l);
     if (talk(s)) {
       const prev = out[out.length - 1];
-      if (prev && talk(prev) && same && !s.ask && !s.qte && !s.when && !prev.ask && !prev.qte && !prev.when && !s.cut) { (prev._more || (prev._more = [])).push(s); continue; }
+      if (prev && talk(prev) && same && !s.ask && !s.qte && !s.when && !s.keep && !prev.keep && !prev.ask && !prev.qte && !prev.when && !s.cut) { (prev._more || (prev._more = [])).push(s); continue; }
       if (pend.length) s._pre = pend.splice(0); out.push(s); last = { l }; continue;
     }
     if (s.card || vis >= 1 || same) { pend.push(s); continue; }

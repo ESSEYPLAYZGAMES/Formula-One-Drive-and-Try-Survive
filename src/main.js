@@ -92,6 +92,8 @@ import { NewsBroadcast } from './ui/NewsBroadcast.js';
 import { openCareer, closeCareer, showMourning, syncLooks } from './ui/CareerHub.js';
 import { judge } from './career/Conscience.js';
 import { openHospital } from './ui/Hospital.js';
+import { setHelmetTribute } from './world/HelmetDesigns.js';
+import { dmailLoss } from './career/DriverMail.js';
 import { showAfterlife } from './ui/Afterlife.js';
 import * as Avatar from './career/Avatar.js';
 import { showInterview } from './ui/Interview.js';
@@ -1095,6 +1097,10 @@ async function careerRace(career, sim = null) {
   const id = career.calendar[career.round - 1];
   // (the race that can settle the title: its film first - ui/CineScenes.js decider)
   { let pre = null; try { pre = careerDecider(career); } catch (e) { pre = null; } if (pre && sim !== 'quali') { audio.init(); audio.resume(); await playScene(pre.scene, pre.ctx, { audio }); } }
+  // (a driver lost this season, not yet buried: the funeral, before you race again - ui/CineFuneral.js)
+  { let fu = null; try { fu = funeralFor(career); } catch (e) { fu = null; console.warn('[funeral]', e); }
+    if (fu && sim !== 'quali') { audio.init(); audio.resume(); strings(true, { gain: 0.32, offset: 0, fadeIn: 3 }); try { await playScene('funeral', fu.ctx, { audio }); } catch (e) { console.warn('[funeral]', e); } strings(false, { fade: 2.5 }); funeralAfter(career, fu); } }
+  try { helmetTribute(career); } catch (e) { console.warn('[tribute]', e); }   // (their number on your helmet, the rest of the season)
   Loader.show(loaderInfo(id, career));
   if (!W.def || W.def.id !== id || !W.track || W.home || PRE_TRACK.p) await switchTrack(id);
   if (!W.track) return;
@@ -2441,7 +2447,7 @@ function noteContact(a, b, v) {
   }
   if (v < 1.5 || !S.contacts) return;   // (a brush)
   const o = a.isPlayer ? b : a, me = a.isPlayer ? a : b; if (o.isPlayer || me.autopilot) return;   // (not once the AI drives your car home)
-  const k = S.contacts.get(o) || { sev: 0, n: 0 }; k.sev = Math.max(k.sev, Math.min(1.5, v / 20)); k.n++; S.contacts.set(o, k);
+  const k = S.contacts.get(o) || { sev: 0, n: 0 }; k.sev = Math.max(k.sev, Math.min(1.5, v / 20)); k.n++; k.t = S.director?.time ?? 0; S.contacts.set(o, k);
 }
 function watchSession(c) {
   const d = S.director; if (!d || d.done) return;
@@ -4041,6 +4047,7 @@ function strings(on, o = {}) {
 function crashNews() {
   const d = S.director, hurt = S.cars.filter((c) => c.injured && !c._newsShown && !c.standInFor);
   if (!hurt.length) return;
+  for (const c of hurt) { const k = S.contacts?.get(c); c._withYou = !!k && (d?.time ?? 0) - (k.t ?? -99) < 12; }   // (you, in the accident that hurt them: the funeral will know - funeralFor)
   if (S.hosp) { for (const c of hurt) { c._newsShown = true; c.fate = 'injured'; c._out = c._out || 1; HOSP.hurt.push(c); } return; }   // (on the hospital's TV: no news broadcast - hurt, and registered with the career after: hospRaceDone)
   for (const c of hurt) decideFate(c);
   for (const c of hurt) { c._newsShown = true; if (!c.injuryClip && d.replay) c.injuryClip = d.replay.clip(c); }
@@ -4577,6 +4584,36 @@ function hospFromCrash(C, car) {
 }
 
 /**
+ * A driver lost this season (not you) and not yet buried -> { l, ctx } for the funeral (ui/CineFuneral.js), marked
+ * buried; else null. What happens to you there is what you were in it: in the accident, and the scales against you
+ * (career/Conscience.js judge) - their mother says it to your face; in it, and decent - she forgives you; not in it -
+ * grief, their team-mate beside you.
+ */
+function funeralFor(C) {
+  const me = C.me; if (!me?.alive) return null;
+  const l = (C.lost || []).filter((x) => x && x.id !== C.playerId && !x.buried && x.season === C.season).pop(); if (!l) return null;
+  for (const x of C.lost) if (x && x.id !== C.playerId && x.season === C.season) x.buried = true;
+  let sum = 0; try { sum = judge(C).sum || 0; } catch (e) { sum = 0; }
+  const mood = l.withYou ? (sum < 0 ? 'blame' : 'forgive') : 'grief', T = C.teams[l.team] || {};
+  C.save();
+  return { l, mood, ctx: { lost: { name: l.name, number: l.number, team: l.team, color: l.color || T.color, color2: T.color2, helmet: l.helmet }, T: { name: l.team || 'Team', color: l.color || T.color || '#888888', color2: T.color2 || '#ffffff' },
+    you: { name: me.name }, mood, mate: l.mate && l.mate !== me.name ? l.mate : null, mateRole: l.mate === me.name ? 'His engineer' : null, where: 'The funeral', date: l.at ? `a week after ${String(l.at).replace(/ (Strip )?Circuit$/, '')}` : 'a week later', season: C.season, round: C.round } };
+}
+/** what the funeral did to you */
+function funeralAfter(C, fu) {
+  const L = { blame: [-9, 'Turned away at the funeral'], forgive: [3, 'Forgiven at the funeral'], grief: [-3, 'The funeral'] }[fu.mood] || [-3, 'The funeral'];
+  try { Morale.shiftMorale(C, C.playerId, L[0], L[1], 'composure'); } catch (e) { /* no morale */ }
+  C.addNews(fu.mood === 'blame' ? `${fu.l.name}'s family turned ${C.me.name} away at the funeral.` : `The paddock said goodbye to ${fu.l.name}.`);
+  C.save();
+}
+/** the number of the last driver lost this season, on your helmet (world/HelmetDesigns.js) - none: none */
+function helmetTribute(C) {
+  const me = C.me; if (!me) return;
+  const l = (C.lost || []).filter((x) => x && x.id !== C.playerId && x.season === C.season).pop();
+  setHelmetTribute(me.name, l ? { number: l.number } : null);
+}
+
+/**
  * THE CORNER THAT DID IT (a career's driver, back from the hospital): at the circuit where you crashed, as you come up
  * on the spot - the 450 m before it - your heart is in your ears, the edges of your sight close in and the world goes
  * grey and muffled, your hands shake on the wheel (the view does). Through it flat - near the speed the line takes
@@ -4654,6 +4691,7 @@ function memorialItems(hurt) {
       const mine = c.careerId === C.playerId, team = C.teams[C.drivers[c.careerId]?.team];
       const dead = decideFate(c) === 'killed', repl = dead ? C.lose(c.careerId, ` at ${W.track.def.name}`) : C.injure(c.careerId, c._out || 2, W.track.def.name);
       const mate = ROSTER.find((r) => r.team === c.team && r.name !== c.name) || ROSTER.find((r) => r.name !== c.name);
+      if (dead && !mine) { const lr = C.lost[C.lost.length - 1]; if (lr && lr.id === c.careerId) { lr.withYou = !!c._withYou; lr.at = W.track.def.name; lr.mate = mate?.name || null; try { dmailLoss(C, lr); } catch (e) { console.warn('[mail] loss', e); } } }   // (for the funeral: funeralFor)
       const r1 = C.round <= C.rounds ? C.round : null, r2 = C.round + 1 <= C.rounds ? C.round + 1 : null;
       return { name: c.name, team: c.team, color: team?.color || c.color, number: c.number, isPlayer: mine, dead, track: W.track.def.name, round: repl && r1 ? r1 : null, round2: repl && r1 && !dead && (c._out || 2) > 1 ? r2 : null, mate: mate?.name, standIn: repl && r1 ? { name: repl.name, from: repl.from } : null };
     });
@@ -5978,7 +6016,7 @@ function frame(now) {
 // ---------------------------------------------------------------------------
 {
   document.body.classList.add('home');   // (also in index.html; an Artifact host supplies its own <body>)
-  window.__F1 = { hosp: { open: hospOpen, HOSP, Career, fromCrash: hospFromCrash }, PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
+  window.__F1 = { hosp: { open: hospOpen, HOSP, Career, fromCrash: hospFromCrash, funeralFor, helmetTribute, careerRace },  PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
     /** (tests: one frame drawn as the crash camera draws it - through its composer - and the programs that compiled) */
     crashFrame() { const n0 = renderer.info.programs.length; ensureCrashComposer(); crashPass.uniforms.uBlur.value = 0.6; crashPass.uniforms.uSat.value = 1.5; crashComposer.render(); return renderer.info.programs.length - n0; },
     /** (tests: the crash director, and the camera as drawn - terrainLift() lifts it for the frame and returns the undo; renderView() draws a frame through it) */

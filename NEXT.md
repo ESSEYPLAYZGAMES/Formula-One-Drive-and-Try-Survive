@@ -1,3 +1,45 @@
+# V2.96 (2026-11-28): surviving the big one - the hospital; losing someone else - the funeral
+
+Asked for: "Add 1 and 2, the TV in hospital should be like a gta style tv that you can turn off and on, watch or not,
+vol up or low - on the team principle broadcast mode we've worked on. - able to skip the recovery so you dont have to
+watch full races but you should feel the suffering of your points tanking and whatnot, notifs on the phone. it all sucks"
+
+## 1. The hospital (ui/Hospital.js, main.js HOSP)
+- Hurt, not killed, in a career race: after the news you wake - the dark, a ringing, the monitor; the ceiling through
+  the blur, blinks; the doctor; your head comes up to the room. The doctor tells you what is broken and how many races.
+- The room at night (painted): the TV high on its arm, the window with the rain on it, the drip, the heart monitor
+  beeping your pulse (it jumps when bad news lands), the whiteboard counting the days, the clock, the foot of the bed,
+  your phone on the table lighting up.
+- THE TV: the race you are missing is run for real as the team principal's broadcast (your stand-in in your car,
+  nobody driving) and shown IN the TV. E on/off (the old line across the middle), Up/Down volume (green bars), Space
+  watch it (the room falls away, the screen fills your eyes) or look away (the sound across the room, muffled), Enter
+  sleep through the rest. Between races the TV is the news: the championship with your row and your fall.
+- Between races: Space watch the next race, S sleep through it, R sleep until you are fit (each race: eyes closed,
+  the days passing, the result), Esc your phone and the career menu (RACE brings you back while you are hurt).
+- The phone after the crash and after every race: Mum, the team principal, the stand-in confirmed, the fans, the
+  trolls, the sponsor pausing your campaign; then the result, "You drop to P6", the gap growing, "the stand-in in that
+  car >>> you", the team losing patience race by race, the physio. Each race missed costs confidence (more when the
+  stand-in impresses).
+- Fit: the doctor clears you, the team principal welcomes you back, you leave.
+- THE CORNER THAT DID IT: back at the circuit where you crashed, the 450 m before the spot close in on you - your heart
+  in your ears, the edges of your sight going black, the world grey and muffled, your hands (the view) shaking, a white
+  flash and the hit as you reach it. Through it flat and it lets go for good ("That's the one. You're back."); lift,
+  and it is waiting next lap.
+
+## 2. Losing someone else (ui/CineFuneral.js)
+- A driver killed in your season: the paddock goes quiet - no race report, the team principal's few lines, your
+  engineer's (career/DriverMail.js dmailLoss).
+- Before your next race, THE FUNERAL: a cemetery in the rain, the casket in their team's colours with their helmet on
+  it, the grid in black under black umbrellas, the family, the priest, you at the back. If you were in the accident
+  (contact within 12 s of it) and the scales are against you (career/Conscience.js), their mother walks to you and
+  says it to your face and the grid turns to look; in it and decent, she forgives you; not in it, their team-mate beside
+  you. The casket lowered; you left alone at the grave. Morale follows it.
+- Their number in a black disc, with a ribbon, on both sides of your helmet for the rest of the season.
+- The grid's memorial before the race (already there) now ends with the whole circuit on its feet, applauding.
+- The cutscene editor keeps shots marked keep (silent shots a scene cannot do without).
+
+Not done: a tribute lap driven by the field.
+
 # V2.95 (2026-11-27): Hell's sound no longer drops out; the fall at the gates works again
 
 Asked for: "also in hell all the sounds go silent from lag half the time and only like some voice lines get thru the

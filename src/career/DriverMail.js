@@ -38,6 +38,17 @@ export const dmailUnread = (c) => (c?.dmail?.box || []).filter((m) => !m.read).l
 export function dmailRead(c, id) { const m = (c?.dmail?.box || []).find((x) => x.id === id); if (m && !m.read) { m.read = true; return true; } return false; }
 export function dmailReadAll(c) { for (const m of c?.dmail?.box || []) m.read = true; }
 
+/**
+ * A driver killed in a race of your season (not you): the paddock goes quiet - no report this week, the team
+ * principal's few lines, the engineer's. l: the lost record (name, number, team, withYou)
+ */
+export function dmailLoss(c, l) {
+  if (!c || !l) return; dmailEnsure(c);
+  const T = c.team || {}, E = engineerOf(c), fn = first(l.name);
+  post(c, { from: 'Team principal', org: T.name || 'Your team', col: T.color, subj: `${l.name}`, tag: 'fyi',
+    body: [`There is no debrief this week. The factory is closed tomorrow; anyone who needs to go home, goes home.`, l.withYou ? `I know you were there when it happened. Nobody in this team thinks it was yours. Talk to someone - me, the doctor, anyone - before you get back in a car.` : `${fn} was one of us, whatever colour he wore. The grid will race with his number. So will you.`] });
+  post(c, { ...E, subj: 'This weekend', tag: 'fyi', body: [`No numbers this time. I just wanted to say I'm here. Same voice on the radio, whenever you're ready.`] });
+}
 const engineerOf = (c) => { const t = c.myTeam || c.team?.name || ''; return { from: `${pick(ENG_F, `en|${t}|${c.playerId}`)} ${pick(ENG_L, `en2|${t}|${c.playerId}`)}`, org: `Race engineer · ${t || 'your team'}`, col: c.team?.color }; };
 
 /**

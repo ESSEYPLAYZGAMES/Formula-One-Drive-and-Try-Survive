@@ -46,6 +46,9 @@ export function setHelmetDesign(name, D) {
   else { delete HELMET_DESIGNS[name]; MINE.delete(name); }
   return true;
 }
+/** a tribute worn on a helmet (a driver lost this season: their number, in black, on both sides): name -> { number } | null */
+const TRIBUTE = new Map();
+export function setHelmetTribute(name, t) { if (!name) return; if (t && t.number != null) TRIBUTE.set(name, { number: String(t.number) }); else TRIBUTE.delete(name); }
 /** every design set with setHelmetDesign taken away */
 export function clearHelmetDesigns() { for (const n of MINE) delete HELMET_DESIGNS[n]; MINE.clear(); }
 
@@ -125,6 +128,14 @@ export function helmetTexture(name, { size = 1024, mono = false } = {}) {
       x.filter = 'none'; ring(0.3, b, 5, 0.06); ring(0.34, c, 3, 0.06);
       break;
     }
+  }
+  // (a tribute: the lost driver's number in a black disc, a white ring round it, a black ribbon under it - both sides)
+  const TB = TRIBUTE.get(name);
+  if (TB) for (const u of [0.25, 0.75]) {
+    const cx = u * W, cy = H * 0.5, r = H * 0.085;
+    x.fillStyle = '#0b0b0c'; x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2); x.fill(); x.strokeStyle = '#f4f4f4'; x.lineWidth = r * 0.12; x.beginPath(); x.arc(cx, cy, r * 0.88, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `900 ${r * (TB.number.length > 1 ? 1.0 : 1.2)}px "Segoe UI", Roboto, Arial, sans-serif`; x.fillText(TB.number, cx, cy + r * 0.05);
+    x.strokeStyle = '#0b0b0c'; x.lineWidth = r * 0.22; x.lineCap = 'round'; x.beginPath(); x.moveTo(cx - r * 0.55, cy + r * 1.9); x.quadraticCurveTo(cx, cy + r * 0.9, cx + r * 0.1, cy + r * 1.2); x.quadraticCurveTo(cx - r * 0.1, cy + r * 0.9, cx + r * 0.55, cy + r * 1.9); x.stroke();
   }
   // the lower edge: the rubber trim
   x.fillStyle = '#141414'; x.fillRect(0, H * 0.772, W, H * 0.228);

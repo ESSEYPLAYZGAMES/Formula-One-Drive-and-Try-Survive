@@ -5,8 +5,9 @@
 import { playCine, cineLive, cinePrepare, cineTake, cineWarm } from './Cine.js';
 import { SET_PIECES } from './CineScenes.js';
 import { DRAMA } from './CineScenes2.js';
+import { funeral } from './CineFuneral.js';
 
-export const SCENES = { ...SET_PIECES, ...DRAMA };
+export const SCENES = { ...SET_PIECES, ...DRAMA, funeral };
 export { cineLive, cineWarm };
 const keyOf = (name, ctx) => { let s = ''; try { s = JSON.stringify(ctx); } catch (e) { s = String(Math.random()); } return `${name}|${s}`; };
 const optsOf = (ctx, o) => ({ ...o, ctx, lite: o.lite ?? !!globalThis.__cineLite, seed: o.seed ?? `${ctx.season || ''}|${ctx.round || ''}` });   // (__cineLite: a test's - no shadows, no lens blur)

@@ -443,7 +443,7 @@ export class PreRace {
     if (!x) { L.classList.remove('in'); } else { L.classList.remove('in'); void L.offsetWidth; L.querySelector('.tab').textContent = x.tab; L.querySelector('.main').textContent = x.main; L.querySelector('.sub').textContent = x.sub; setTimeout(() => L.classList.add('in'), 250); }
     this.cc = x?.cc?.length ? { lines: x.cc, t: 0 } : null; this.el.querySelector('.cc').classList.toggle('in', !!this.cc);
     // (out of the memorial: the strings fade, the crowd comes up)
-    if (this.mem && seg.k === 'aerial') { this.strings?.(false); this.crowd?.to(0.32, 1.5); }
+    if (this.mem && seg.k === 'aerial' && !this.memOut) { this.memOut = true; this.strings?.(false); this.crowd?.to(0.85, 2.2); setTimeout(() => this.crowd?.to(0.32, 4), 5200); }   // (out of the memorial: the whole circuit on its feet, applauding them - then the race's own noise)
   }
 
   update(dt) {
