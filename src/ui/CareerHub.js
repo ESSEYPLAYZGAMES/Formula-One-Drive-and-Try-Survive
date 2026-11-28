@@ -2227,6 +2227,7 @@ function standInAlert(c) {
   const mine = safe(() => c.entries().find((e) => e.isPlayer), null); if (!mine?.standInFor) return null;
   const why = mine.outWhy || outWhy(c, c.me) || 'injury';
   return { level: 'info', key: `standin-${why}`, why, icon: why === 'ban' ? '⊘' : '✚', text: why === 'ban' ? `${mine.standInFor} is suspended for this round (12 penalty points). You race as the stand-in, ${mine.name}, in the ${mine.team} car. Their result is the team's.`
+    : mine.standInFor === c.me?.name ? `You are in hospital. ${mine.name} drives your ${mine.team} car this round. RACE: watch it on the TV in your room, or sleep through it.`
     : `${mine.standInFor} is out injured. You race this round as the stand-in, ${mine.name}, in the ${mine.team} car. Their result is the team's.` };
 }
 /** everything waiting for you this week: HubSocial's alerts (a story to answer, a ban, the sponsor day ...) and the stand-in */

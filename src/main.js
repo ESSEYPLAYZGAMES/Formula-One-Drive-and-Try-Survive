@@ -91,6 +91,7 @@ import { showMemorial } from './ui/Memorial.js';
 import { NewsBroadcast } from './ui/NewsBroadcast.js';
 import { openCareer, closeCareer, showMourning, syncLooks } from './ui/CareerHub.js';
 import { judge } from './career/Conscience.js';
+import { openHospital } from './ui/Hospital.js';
 import { showAfterlife } from './ui/Afterlife.js';
 import * as Avatar from './career/Avatar.js';
 import { showInterview } from './ui/Interview.js';
@@ -1083,6 +1084,7 @@ function careerDecider(C, peek = false) {   // (peek: which it would be - to mak
 /** a career round from the hub. sim: 'quali' - straight into qualifying (no practice); 'race' - qualifying was
  *  simulated in the hub (Career.simQuali), straight to the race on that grid */
 async function careerRace(career, sim = null) {
+  if (career?.me?.alive && career.outWhy?.(career.me) === 'injury') { closeCareer?.(); hospOpen(career, {}); return; }   // (still hurt: RACE is the hospital's TV - ui/Hospital.js)
   S.career = career;
   // (your own look, from the save: every figure of you this weekend - the grid, the podium, the interviews, the news,
   // the cockpit's helmet - is drawn from it by your name)
@@ -1459,7 +1461,7 @@ function renderFrame() {
       if (lr) lensRain.grab(renderer);   // (the picture so far: what the drops bend)
       if (hv) helmetView.render(renderer, camera); else if (lr && LR.kind === 'lens') lensRain.draw(renderer, LR.dir, LR.flow);
     }
-    if (PIP.on && TP.on && !PHOTO.on) pipRender();   // (the picture in the picture: a second camera's view in its frame)
+    if (PIP.on && TP.on && !PHOTO.on && !S.hosp) pipRender();   // (the picture in the picture: a second camera's view in its frame)
   } finally { carShadowsOn(); }
   if (Gallery.pending) Gallery.grab(renderer.domElement);   // (a moment kept for the loading screen: ui/Gallery.js)
 }
@@ -1752,7 +1754,7 @@ function careerField(C, lapsTotal, assists) {
   const room = new Map();
   if (!standing) try { for (const f of friendFavours(C)) if (f.kind === 'room' && f.mul) room.set(f.did, f.mul); } catch (e) { console.warn('[career] favours', e); }
   for (const e of E) {
-    const car = new Car(W.track, { name: e.name, short: e.short, team: e.team, color: e.color, isPlayer: e.isPlayer, perf: e.perf + onTheDay(e.team), rating: e.rating, number: e.number, compound: e.isPlayer ? settings.tyre : aiCompound(e, lapsTotal), raceLaps: lapsTotal, assists });
+    const car = new Car(W.track, { name: e.name, short: e.short, team: e.team, color: e.color, isPlayer: e.isPlayer && !S.hosp, perf: e.perf + onTheDay(e.team), rating: e.rating, number: e.number, compound: e.isPlayer ? settings.tyre : aiCompound(e, lapsTotal), raceLaps: lapsTotal, assists });
     car.tier = e.tier; car.color2 = e.color2; car.helmet = e.helmet; car.livery = e.livery || null; car.boxIdx = e.garage === 'own' ? TEAMS.length : e.garage;
     car.careerId = e.careerId; car.standInFor = e.standInFor || null; car.outWhy = e.outWhy || (e.standInFor ? outWhyOf(C, e.standInFor) : null);
     // (the driver's head this weekend - career/Morale.js FORM, read live by the race code - and the licence they carry)
@@ -2008,8 +2010,8 @@ function startWeekend() {
   const wx = weatherPlan(settings.weather, { forecast: (settings.mode === 'champ' && !!S.career) || (settings.mode === 'tp' && !!S.mgr), night: settings.time === 'night' }), wet = wx.start;   // (a career's day - the driver's or the team principal's - is its forecast, not a promise)
   setTimeOfDay(settings.time); applyWeather(wet);
   S.weekend = { mode: settings.mode, lapsTotal, wet, wx, round: 1, rounds: settings.mode === 'champ' ? settings.rounds : 1, points: new Map(), out: new Map(), mgr: settings.mode === 'tp' ? S.mgr || null : null };   // (mgr: the team principal's career round - career/Manager.js)
-  if (settings.mode === 'champ' && S.career) {
-    // (a career round: its number, the season's standings so far)
+  if ((settings.mode === 'champ' || S.hosp) && S.career) {
+    // (a career round: its number, the season's standings so far - the hospital's TV too: a career round, nobody driving)
     const C = S.career, wk = S.weekend; wk.career = C; wk.round = C.round; wk.rounds = C.rounds;
     wk.points = new Map(C.driverStandings().map((d) => [d.name, { name: d.name, color: C.teams[d.team]?.color || '#555', points: d.points, me: d.id === C.playerId }]));
   }
@@ -2068,6 +2070,11 @@ function startRound() {
   wk.cars = buildField(wk.lapsTotal); wk.player = wk.cars.find((c) => c.isPlayer) || null;
   if (wk.sprint && !wk.sprint.done) { sprintPanel(); return; }
   const C = wk.career, sg = C?.savedGrid;
+  if (S.hosp && C && sg && sg.season === C.season && sg.round === C.round) {
+    // (the race on the hospital's TV: qualifying was simulated - the grid as it came out, straight to the race)
+    wk.gridOrder = sg.ids.map((id) => wk.cars.find((c) => c.careerId === id)).filter(Boolean); for (const c of wk.cars) if (!wk.gridOrder.includes(c)) wk.gridOrder.push(c);
+    $('quali-panel').classList.add('hidden'); S.noStrategy = true; runRace(); return;
+  }
   if (settings.grid === 'quali' && wk.player && sg && sg.season === C.season && sg.round === C.round) {
     // (qualifying already done for this round - you left after it: straight to the grid you qualified for)
     wk.gridOrder = sg.ids.map((id) => wk.cars.find((c) => c.careerId === id)).filter(Boolean); for (const c of wk.cars) if (!wk.gridOrder.includes(c)) wk.gridOrder.push(c);
@@ -2346,6 +2353,7 @@ function beginRace() {
         if (pcar && pcar.outWhy !== 'ban') for (const e of pcar.ppLog || me.ppLog || []) { try { if (quickAddPoints(e.pts, e.reason, W.def.id).banned) wk.banNote = `NEXT RACE: SUSPENDED (${LICENCE_MAX} PENALTY POINTS)`; } catch (err) { console.warn('[licence]', err); } }
         try { quickRaceDone(); } catch (err) { console.warn('[licence]', err); }
       }
+      if (S.hosp) { hospRaceDone(rows); return; }   // (the race on the hospital's TV: back to the room - ui/Hospital.js)
       input.enabled = false;
       const winner = rows.find((r) => !r.car.retired) || rows[0];
       const results = () => {
@@ -3658,6 +3666,7 @@ function tpSkipEnd(why) {
 }
 /** the keys of the team principal's race: Space pause, - / = slower / quicker, Tab follow the next car (Esc the menu) */
 function tpKeys() {
+  if (S.hosp) return;   // (the hospital's TV: its own keys - ui/Hospital.js)
   // (the formation lap: Space or Enter - to the grid and the lights)
   if (TP.form) { if (input.pressed('Space') || input.pressed('Enter')) tpFormEnd(); return; }
   // (a cutaway - the crowd, the pit wall, a marshal: X - back to the race)
@@ -4032,6 +4041,7 @@ function strings(on, o = {}) {
 function crashNews() {
   const d = S.director, hurt = S.cars.filter((c) => c.injured && !c._newsShown && !c.standInFor);
   if (!hurt.length) return;
+  if (S.hosp) { for (const c of hurt) { c._newsShown = true; c.fate = 'injured'; c._out = c._out || 1; HOSP.hurt.push(c); } return; }   // (on the hospital's TV: no news broadcast - hurt, and registered with the career after: hospRaceDone)
   for (const c of hurt) decideFate(c);
   for (const c of hurt) { c._newsShown = true; if (!c.injuryClip && d.replay) c.injuryClip = d.replay.clip(c); }
   NEWS.wait = 0;
@@ -4366,11 +4376,251 @@ function deathVeil(on) {
   if (on) { if (!deathVeilEl) { deathVeilEl = document.createElement('div'); deathVeilEl.style.cssText = 'position:fixed;inset:0;background:#000;z-index:61;pointer-events:none'; } document.body.appendChild(deathVeilEl); }
   else deathVeilEl?.remove();
 }
+// ---------------------------------------------------------------------------
+// THE HOSPITAL (ui/Hospital.js): your driver hurt in a career race, not killed - you wake in a room with a TV, and the
+// races you are missing go on without you. Each one is yours to watch on that TV - the team principal's broadcast, the
+// race run for real with your stand-in in your car - or to sleep through (simulated). Your phone keeps lighting up:
+// the results, your standing in the championship sliding, the team's patience, the fans. Fit again: discharged, back to
+// the career - and the corner that did it waiting for you (traumaFrame).
+// ---------------------------------------------------------------------------
+const HOSP = { ui: null, C: null, busy: false, day: 3, missed: 0, before: null, hurt: [], sleeping: false };
+/** how bad, in words (a crash's severity, crashSeverity) */
+function hospInjuries(sev = 50) {
+  return sev < 45 ? 'Concussion. Two cracked ribs.' : sev < 72 ? 'Two fractured vertebrae. A broken collarbone. Concussion.' : 'A fractured pelvis. A collapsed lung. Burns to both hands.';
+}
+const hospPick = (a) => a[(Math.random() * a.length) | 0];
+/** your place in the championship and the leader's points -> { pos, pts, lead, gapLead } */
+function hospStanding(C) {
+  const st = C.driverStandings(), i = st.findIndex((d) => d.id === C.playerId);
+  return { pos: i + 1, pts: C.me?.points || 0, lead: st[0]?.points || 0, gap: (st[0]?.points || 0) - (C.me?.points || 0), n: st.length };
+}
+/** the TV between races: the championship as it stands, your row lit, how far you have fallen since the crash */
+function hospCard(C, title = 'Drivers’ championship') {
+  const st = C.driverStandings(), i = st.findIndex((d) => d.id === C.playerId), from = HOSP.fromPos || i + 1;
+  const pick = st.slice(0, 6); if (i >= 6) pick.push(st[i]);
+  const rows = pick.map((d) => ({ pos: st.indexOf(d) + 1, name: d.name, pts: `${d.points || 0} PTS`, me: d.id === C.playerId, col: C.teams[d.team]?.color, d: d.id === C.playerId && from !== i + 1 ? from - (i + 1) : 0 }));
+  const news = (C.news || []).slice(0, 4).map((n) => n.text).join('   ·   ');
+  return { title, sub: `Round ${Math.min(C.round, C.rounds)} of ${C.rounds} · ${C.season}`, rows, ticker: news || 'The paddock waits for news from the hospital.' };
+}
+/** open the room (or bring it back): o.wake - the waking first; o.crash - { sev, track } */
+function hospOpen(C, o = {}) {
+  HOSP.C = C; S.career = C;
+  const me = C.me, T = C.team || {};
+  $('menu').classList.add('hidden'); deathVeil(false); strings(false); audio.init(); audio.resume(); audio.silence?.(false);
+  if (!HOSP.ui) {
+    HOSP.ui = openHospital({ audio, name: me?.name, team: { name: T.name, color: T.color }, keys: { sleepRace: () => hospSleepRest() } });
+    if (HOSP.fromPos == null) HOSP.fromPos = hospStanding(C).pos;
+  }
+  const ui = HOSP.ui; ui.day(HOSP.day);
+  if (o.wake) {
+    const first = String(me?.name || '').split(' ')[0] || 'Hey', n = Math.max(1, (me?.outUntil ?? C.round) - C.round + 1), where = o.crash?.track || me?.hurtAt || 'the circuit';
+    ui.wake([
+      ['Doctor', `${first}? ${first}, can you hear me? Don't try to move.`, 3.2],
+      ['Doctor', `You were in an accident at ${where}. You've been out for two days.`, 3.4],
+      [T.name ? `${T.name} · Team principal` : 'Team principal', 'You scared the hell out of all of us.', 3],
+      ['Doctor', `${hospInjuries(o.crash?.sev)} ${n === 1 ? 'You will miss the next race.' : `${n} races, at least. If you're lucky.`}`, 4.2],
+    ]).then(() => { hospWakeNews(C); hospRoom(); });
+  } else hospRoom();
+}
+/** the phone, the first night: everyone at once */
+function hospWakeNews(C) {
+  const ui = HOSP.ui, T = C.team || {}, me = C.me, mate = C.teammate?.(), E = (() => { try { return C.entries(); } catch (e) { return []; } })(), si = E.find((e) => e.team === C.myTeam && e.standInFor === me?.name);
+  const gp = shortTrack(C.calendar[C.round - 1]), sn = surname(me?.name);
+  const L = [
+    { app: 'Messages', from: 'Mum', text: 'I’m on the first flight. Don’t you ever do that to me again.', col: '#34c759', icon: '✉' },
+    { app: T.name || 'Team', from: 'Team principal', text: 'Rest. Nothing else matters this week.', col: T.color || '#e10600', icon: 'TP' },
+    si && { app: 'F1 News', from: 'Stand-in confirmed', text: `${si.name} will drive the ${T.name} car at the ${gp} GP.`, col: '#e10600', icon: 'F1' },
+    mate && { app: 'Messages', from: mate.name, text: 'Heal up. I’ll keep your seat warm. Not too warm.', col: '#34c759', icon: '✉' },
+    { app: 'Instagram', from: '@paddockfan_22', text: `Praying for ${sn} ❤️ get well soon`, col: '#c13584', icon: 'IG' },
+    { app: 'X', from: '@realracingtakes', text: `Maybe this is the sign for ${sn} to hang up the helmet.`, col: '#111', icon: 'X', bad: true },
+    { app: 'Mail', from: 'Sponsor relations', text: 'We’ve paused the campaign featuring you until further notice.', col: '#0a84ff', icon: '@', bad: true },
+  ].filter(Boolean);
+  L.forEach((n, i) => setTimeout(() => { if (HOSP.ui === ui) ui.notify(n); }, 600 + i * 1500));
+}
+/** between races: the TV's news, the choices (or, fit again, the way out) */
+function hospRoom() {
+  const C = HOSP.C, ui = HOSP.ui; if (!ui) return;
+  ui.room({ day: HOSP.day }); ui.tvCard(hospCard(C));
+  const me = C.me, out = !!me?.alive && C.outWhy?.(me) === 'injury';
+  if (C.seasonOver || !out) { hospDischarge(); return; }
+  const gp = shortTrack(C.calendar[C.round - 1]), left = Math.max(1, (me.outUntil ?? C.round) - C.round + 1);
+  ui.help([['Space', `Watch the <b>${gp} GP</b> on the TV`], ['S', 'Sleep through it'], ['R', `Sleep until you’re fit <b>(${left} race${left > 1 ? 's' : ''})</b>`], ['Esc', 'Your phone and the career menu']]);
+  ui.keys({ Space: () => hospWatch(), KeyS: () => hospSleep(false), KeyR: () => hospSleep(true), Escape: () => hospLeave(false) });
+}
+/** the race on the TV: qualifying simulated, the weekend run as the team principal's broadcast - nobody's car driven */
+async function hospWatch() {
+  const C = HOSP.C, ui = HOSP.ui; if (HOSP.busy || !ui) return; HOSP.busy = true;
+  ui.keys({}); ui.help(null); ui.tvCard(null);
+  const id = C.calendar[C.round - 1]; ui.tvLoading(true, `${shortTrack(id)} GP · the grid is forming`);
+  HOSP.before = hospStanding(C); HOSP.hurt = [];
+  try {
+    try { if (isSprintRound(C) && !sprintRun(C)) applySprint(C, simSprintRows(C)); } catch (e) { console.warn('[hospital] sprint', e); }
+    C.simQuali(); syncLooks(C);
+    await new Promise((r) => setTimeout(r, 60));
+    if (!W.def || W.def.id !== id || !W.track || W.home || PRE_TRACK.p) await switchTrack(id);
+    if (!W.track || W.def?.id !== id) throw new Error('the circuit did not load');
+    if (!S.savedSettings) S.savedSettings = { ...settings, custom: { ...settings.custom } };
+    const fc = C.forecastAt(); settings.time = fc.time;
+    Object.assign(settings, { mode: 'tp', tpTeam: C.myTeam, len: C.laps, diff: C.diff, grid: 'quali', weather: fc.weather, time: fc.time });
+    S.hosp = true; S.noStrategy = true; S.career = C; document.body.classList.add('hosp');
+    audio.init(); audio.resume(); startWeekend();
+    if (!S.director) throw new Error('no race');
+    ui.live([renderer.domElement, TP.gfx?.el]);
+    // (the phone, while it runs)
+    const d0 = S.director, T = C.team || {}, sn = surname(C.me?.name);
+    const mid = [[45, { app: 'Messages', from: 'Mum', text: 'Are you watching? I can\u2019t. Tell me when it\u2019s over.', col: '#34c759', icon: '✉' }],
+      [110, { app: 'X', from: '@boxboxbox', text: `Weird seeing that car without ${sn} in it.`, col: '#111', icon: 'X' }],
+      [200, { app: T.name || 'Team', from: 'Race engineer', text: 'Thinking of you on the radio today. Same calls, wrong voice.', col: T.color || '#e10600', icon: 'RE' }]];
+    for (const [s0, n] of mid) setTimeout(() => { if (S.hosp && S.director === d0 && !d0.done && HOSP.ui === ui) ui.notify(n); }, s0 * 1000);
+    ui.help([['E', 'TV on / off'], ['↑ ↓', 'Volume'], ['Space', 'Watch it / look away'], ['Enter', 'Sleep through the rest']]);
+  } catch (e) {
+    console.warn('[hospital] the race on the TV', e); hospEndLive(); ui.tvLoading(false); HOSP.busy = false; hospSleep(false); return;
+  }
+  HOSP.busy = false;
+}
+/** Enter during the race on the TV: your eyes close; the rest of it simulated (and its end comes as any end does) */
+function hospSleepRest() {
+  const d = S.director; if (!S.hosp || !d || d.done || S.simming) return;
+  HOSP.ui?.dark(1, 1.2); HOSP.ui?.help(null); setTimeout(() => { if (S.director === d && !d.done) simToEnd(); }, 900);
+}
+/** the race on the TV over: the session put away, the canvas back where it lives */
+function hospEndLive() {
+  HOSP.ui?.unlive(); document.body.classList.remove('hosp');
+  if (S.director || S.weekend) { NEWS.abandoned = false; NEWS.results = null; NEWS.cancelled = false; endSession(); }
+  S.weekend = null; S.hosp = false; S.noStrategy = false; restoreSettings();
+}
+/** the race just watched, scored (applyRace has run): the hurt in it registered, back to the room, the phone */
+function hospRaceDone(rows) {
+  const C = HOSP.C; if (!C) return;
+  for (const c of HOSP.hurt) if (c.careerId) { try { C.injure(c.careerId, c._out || 1, W.track?.def?.name || ''); } catch (e) { /* not in the career */ } }
+  HOSP.hurt = []; C.save();
+  setTimeout(() => {
+    hospEndLive(); HOSP.ui?.dark(0, 1);
+    hospAfter(C, rows, shortTrack(W.def?.id));
+    hospRoom();
+  }, 2600);   // (a moment of the flag on the TV)
+}
+/** sleep through the next race (all: every race until you are fit), the phone after each */
+function hospSleep(all) {
+  const C = HOSP.C, ui = HOSP.ui; if (HOSP.busy || !ui) return; HOSP.busy = true; HOSP.sleeping = true;
+  ui.keys({}); ui.help(null);
+  const one = () => {
+    if (!C.me?.alive || C.outWhy?.(C.me) !== 'injury' || C.seasonOver) { HOSP.busy = false; HOSP.sleeping = false; hospRoom(); return; }
+    ui.dark(1, 0.9); const gp = shortTrack(C.calendar[C.round - 1]);
+    setTimeout(() => {
+      HOSP.before = hospStanding(C); let rows = null;
+      try { rows = C.simWeekend(); } catch (e) { console.warn('[hospital] the weekend simulated', e); }
+      HOSP.day += 12 + ((Math.random() * 5) | 0); ui.day(HOSP.day); ui.tvCard(hospCard(C, `${gp} GP · the championship`));
+      ui.big(`Day ${HOSP.day}`, `${gp} GP`, 2.2);
+      setTimeout(() => { ui.dark(0, 0.8); hospAfter(C, rows || [], gp); setTimeout(() => { if (all) one(); else { HOSP.busy = false; HOSP.sleeping = false; hospRoom(); } }, all ? 5200 : 600); }, 1500);
+    }, 1300);
+  };
+  one();
+}
+/** after a race you missed: what it did to you - the result, the standings, the team, the fans, morale */
+function hospAfter(C, rows, gp) {
+  const ui = HOSP.ui, T = C.team || {}, me = C.me, sn = surname(me?.name), b = HOSP.before || hospStanding(C), a = hospStanding(C);
+  HOSP.missed++;
+  const R = (rows || []).map((r) => ({ pos: r.pos, name: r.car?.name || r.name, id: r.car?.careerId, team: r.car?.team, out: !!r.car?.retired, pts: r.pts }));
+  const win = R.find((r) => !r.out) || R[0], mine = R.filter((r) => r.team === C.myTeam), mate = C.teammate?.(), si = mine.find((r) => r.id !== mate?.id) || mine[0];
+  const notes = [];
+  if (win) notes.push({ app: 'F1 TV', from: `${gp} GP`, text: `${win.name} wins.${si ? ` ${si.name} ${si.out ? 'out of the race' : `P${si.pos}`} in your car.` : ''}`, col: '#e10600', icon: 'F1' });
+  if (!b.lead) notes.push({ app: 'Championship', from: `P${a.pos} in the championship`, text: `${a.pts ? `${a.pts} points.` : 'No points.'} ${a.gap} off the lead already.`, col: '#ff3b30', icon: 'P', bad: true });
+  else if (a.pos > b.pos) notes.push({ app: 'Championship', from: `You drop to P${a.pos}`, text: `Down from P${b.pos}. ${a.gap} points off the lead now.`, col: '#ff3b30', icon: '▼', bad: true });
+  else notes.push({ app: 'Championship', from: `Still P${a.pos}`, text: `${a.gap > b.gap ? `The gap to the lead grows to ${a.gap}.` : `${a.gap} points off the lead.`} For now.`, col: '#ff9f0a', icon: 'P', bad: a.gap > b.gap });
+  const good = si && !si.out && si.pos <= 6;
+  if (good) notes.push({ app: 'X', from: '@f1_hottakes', text: `${surname(si.name)} in that car >>> ${sn}. Just saying.`, col: '#111', icon: 'X', bad: true });
+  else notes.push({ app: 'Instagram', from: '@grid_girl_ana', text: `The car looks lost without ${sn}. Come back soon \u{1F64F}`, col: '#c13584', icon: 'IG' });
+  const tp = [
+    'Good job from everyone this weekend. Focus on you.',
+    'The sponsors keep asking when you’re back. I keep telling them soon.',
+    good ? `${si ? surname(si.name) : 'The stand-in'} has done a solid job for us. We’ll talk when you’re fit.` : 'We’re losing points every weekend without you.',
+    'The board wants a date. I don’t have one to give them.',
+  ][Math.min(3, HOSP.missed - 1)];
+  notes.push({ app: T.name || 'Team', from: 'Team principal', text: tp, col: T.color || '#e10600', icon: 'TP', bad: HOSP.missed > 1 });
+  notes.push({ app: 'Health', from: 'Physio', text: hospPick([`Day ${HOSP.day}. You stood for forty seconds today. Tomorrow, a minute.`, `Day ${HOSP.day}. Grip strength 61% of the other hand. Keep squeezing.`, `Day ${HOSP.day}. Ten steps with the frame. Then you were sick. That counts.`, `Day ${HOSP.day}. The neck brace comes off on Thursday.`]), col: '#30d158', icon: '+' });
+  notes.forEach((n, i) => setTimeout(() => { if (HOSP.ui === ui) ui.notify(n); }, 300 + i * 1100));
+  // (it costs you: confidence, every race you watch from here)
+  try { Morale.shiftMorale(C, C.playerId, good ? -5 : -3, `Watching from a hospital bed${good ? ` while ${surname(si.name)} impressed` : ''}`, 'confidence'); } catch (e) { /* no morale */ }
+  C.save();
+}
+/** fit again (or the season over): the doctor's word, the way out */
+function hospDischarge() {
+  const C = HOSP.C, ui = HOSP.ui; if (!ui) return;
+  const first = String(C.me?.name || '').split(' ')[0];
+  ui.keys({}); ui.help(null); ui.tvCard(hospCard(C));
+  if (C.seasonOver) ui.say('Doctor', `The season's over, ${first}. You'll be ready for the next one.`, 4);
+  else {
+    ui.say('Doctor', `You're cleared, ${first}. Don't make me regret it.`, 3.6);
+    const T = C.team || {}, gp = shortTrack(C.calendar[C.round - 1]);
+    setTimeout(() => HOSP.ui === ui && ui.notify({ app: T.name || 'Team', from: 'Team principal', text: `Welcome back. The car is yours in ${gp}.`, col: T.color || '#e10600', icon: 'TP' }), 1800);
+  }
+  setTimeout(() => { if (HOSP.ui !== ui) return; ui.help([['Space', 'Leave the hospital']]); ui.keys({ Space: () => hospLeave(true), Enter: () => hospLeave(true), Escape: () => hospLeave(true) }); }, 2400);
+}
+/** out of the room: to the career (still hurt: RACE brings you back here) */
+function hospLeave(fit) {
+  const ui = HOSP.ui; if (!ui || HOSP.busy) return;
+  if (fit) { HOSP.fromPos = null; HOSP.missed = 0; HOSP.day = 3; }
+  ui.dark(1, 2.4); ui.keys({}); ui.help(null);
+  setTimeout(() => { ui.close(); if (HOSP.ui === ui) HOSP.ui = null; openCareerHub(); }, 700);
+}
+/** your crash in a career race, survived: the news is over - to the hospital (the results are not yours to read) */
+function hospFromCrash(C, car) {
+  NEWS.results = null; NEWS.abandoned = false; NEWS.cancelled = false; strings(false, { fade: 1.2 }); $('results').classList.add('hidden');
+  const me = C.me; HOSP.fromPos = null; HOSP.missed = 0; HOSP.day = 3;
+  // (the corner that did it: remembered - the first time you come back to it, it is waiting for you: traumaFrame)
+  if (me && W.def && Number.isFinite(car.s)) { me.trauma = { track: W.def.id, s: car.s, season: C.season, sev: car._sev || 50 }; }
+  const crash = { sev: car._sev, track: shortTrack(W.def?.id) };
+  C.save();
+  endSession(); S.weekend = null; restoreSettings();
+  hospOpen(C, { wake: true, crash });
+}
+
+/**
+ * THE CORNER THAT DID IT (a career's driver, back from the hospital): at the circuit where you crashed, as you come up
+ * on the spot - the 450 m before it - your heart is in your ears, the edges of your sight close in and the world goes
+ * grey and muffled, your hands shake on the wheel (the view does). Through it flat - near the speed the line takes
+ * there - and it lets go of you, for good; lift, and it is there again next lap.
+ */
+const TRAUMA = { el: null, k: 0, beatT: 0, near: 0, flash: 0 };
+function traumaFrame(dt) {
+  const C = S.weekend?.career, p = S.player, d = S.director, tr = C?.me?.trauma;
+  let want = 0;
+  if (tr && !tr.done && p && p.isPlayer && !p.standInFor && !S.spectating && d && d.mode === 'race' && !d.done && W.def?.id === tr.track && !TP.on && dt > 0) {
+    const L = W.track.length, ahead = ((tr.s - p.s) % L + L) % L;
+    want = ahead < 450 ? 1 - ahead / 450 : 0;
+    // (through it: how fast, against what the line takes there)
+    if (TRAUMA.near > 0.8 && ahead > L - 60) {
+      const i = Math.max(0, Math.min(W.profile.length - 1, Math.floor(tr.s / W.track.ds))), v = Math.abs(p.speed || 0), need = (W.profile[i] || 50) * 0.9;
+      if (v >= need) { tr.done = true; C.save(); want = 0; try { audio.beep?.(196, 1.4, 0.05); engineer.say('That’s it. That’s the one. You’re back.', 3); } catch (e) { /* quiet */ } }
+      else { try { engineer.say('Breathe. Next lap.', 2); } catch (e) { /* quiet */ } }
+    }
+    TRAUMA.near = want;
+  }
+  TRAUMA.k += (want - TRAUMA.k) * Math.min(1, dt * (want > TRAUMA.k ? 2.2 : 1.2));
+  const k = TRAUMA.k;
+  if (k < 0.005) { if (TRAUMA.el && TRAUMA.el.style.display !== 'none') { TRAUMA.el.style.display = 'none'; audio.setMuffle?.(0); } return; }
+  if (!TRAUMA.el) { TRAUMA.el = document.createElement('div'); TRAUMA.el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;transition:none'; document.body.appendChild(TRAUMA.el); }
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * Math.PI * 2 * (1.1 + k * 1.4));
+  TRAUMA.el.style.background = `radial-gradient(ellipse at 50% 52%, rgba(0,0,0,0) ${Math.round(62 - k * 34 - pulse * k * 6)}%, rgba(0,0,0,${(0.92 * k).toFixed(3)}) 100%)`;
+  TRAUMA.el.style.backdropFilter = TRAUMA.el.style.webkitBackdropFilter = k > 0.02 ? `grayscale(${(k * 0.85).toFixed(2)})` : '';
+  TRAUMA.el.style.display = '';
+  audio.setMuffle?.(k * 0.55);
+  // (the heart in your ears, quicker the closer)
+  TRAUMA.beatT -= dt; if (k > 0.05 && TRAUMA.beatT <= 0) { TRAUMA.beatT = 60 / (80 + k * 90); try { audio.beep?.(52, 0.11, 0.05 + 0.2 * k); setTimeout(() => audio.beep?.(46, 0.1, 0.035 + 0.14 * k), 140); } catch (e) { /* quiet */ } }
+  // (and for a frame, close to it: the moment again - white, and the hit)
+  if (k > 0.9 && !TRAUMA.flash) { TRAUMA.flash = 1; const f = document.createElement('div'); f.style.cssText = 'position:fixed;inset:0;z-index:7;pointer-events:none;background:#fff;opacity:.85;transition:opacity .35s'; document.body.appendChild(f); requestAnimationFrame(() => requestAnimationFrame(() => { f.style.opacity = '0'; })); setTimeout(() => f.remove(), 500); try { audio.beep?.(60, 0.3, 0.3); } catch (e) { /* quiet */ } }
+  if (k < 0.3) TRAUMA.flash = 0;
+  // (your hands: the view shaking with them)
+  if (k > 0.05) { const a = k * 0.0045; camera.rotation.z += (Math.random() - 0.5) * a; camera.rotation.x += (Math.random() - 0.5) * a * 0.6; }
+}
+
 function afterNews(hurt, then) {
   const C = S.weekend?.career, items = memorialItems(hurt), mine = C && hurt.find((c) => c.careerId && c.careerId === C.playerId && c.fate === 'killed');   // (hurt, not killed: the cards, like anyone)
   if (!C) S.lastLost = (S.lastLost || []).concat(hurt.filter((c) => c.fate === 'killed').map((c) => ({ name: c.name, number: c.number, team: c.team, color: c.color, helmet: c.helmet })));   // (remembered before the next race)
-  const others = mine ? items.filter((it) => !it.isPlayer) : items;
-  const next = () => { if (!mine) { then(); return; }
+  const hurtMe = !mine && C && C.me?.alive ? hurt.find((c) => c.careerId && c.careerId === C.playerId && c.fate !== 'killed') : null;   // (hurt and alive: the hospital - ui/Hospital.js)
+  const others = mine || hurtMe ? items.filter((it) => !it.isPlayer) : items;
+  const next = () => { if (hurtMe) { hospFromCrash(C, hurtMe); return; } if (!mine) { then(); return; }
     const d = C.drivers[mine.careerId], l = C.lost.find((x) => x.id === d.id) || {};
     NEWS.results = null; NEWS.abandoned = false; strings(false, { fade: 1.2 }); audio.silence?.(true); $('results').classList.add('hidden'); deathVeil(true);
     audio.play?.('horror', { gain: 1, delay: 0.5 });   // (the strings, as the helmet comes out of the dark - then the silence)
@@ -5718,7 +5968,7 @@ function frame(now) {
   input.endFrame();
   sphereFeed(sphereSeen);   // (paused or in photo mode too: the frozen race on the Sphere's screen, not the black of a feed never drawn)
   cullBuildings();
-  helmetFrame(halted ? 0 : dt); lensFrame(halted ? 0 : dt);
+  helmetFrame(halted ? 0 : dt); lensFrame(halted ? 0 : dt); traumaFrame(halted ? 0 : dt);
   env.sky.position.copy(camera.position);   // the dome travels with the camera: its far side never crosses the far plane (that showed as a flat "mountain")
   renderView();
   RES.calls = renderer.info.render.calls; RES.tris = renderer.info.render.triangles;
@@ -5728,7 +5978,7 @@ function frame(now) {
 // ---------------------------------------------------------------------------
 {
   document.body.classList.add('home');   // (also in index.html; an Artifact host supplies its own <body>)
-  window.__F1 = { PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
+  window.__F1 = { hosp: { open: hospOpen, HOSP, Career, fromCrash: hospFromCrash }, PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
     /** (tests: one frame drawn as the crash camera draws it - through its composer - and the programs that compiled) */
     crashFrame() { const n0 = renderer.info.programs.length; ensureCrashComposer(); crashPass.uniforms.uBlur.value = 0.6; crashPass.uniforms.uSat.value = 1.5; crashComposer.render(); return renderer.info.programs.length - n0; },
     /** (tests: the crash director, and the camera as drawn - terrainLift() lifts it for the frame and returns the undo; renderView() draws a frame through it) */
