@@ -19,6 +19,7 @@
 //   team, color, color2 }], audio, onDone(id | null) })
 import * as THREE from 'three';
 import { runExorcism } from './Exorcism.js';
+import { runHellRace } from './HellRace.js';
 import { afterSound } from '../audio/AfterSound.js';
 import { stalker, rats, gore, doll, monsterHead, faceCanvas } from './HellLife.js';
 import { heavenDecor } from './HeavenLife.js';
@@ -142,6 +143,24 @@ function portal(c, i) {
   return { G, swirl, wisps, doll: D, cand: c, i, frame: [ring, halo, swirl, lab] };
 }
 
+/** the circuit's gantry in Hell's dark -> { G, tick(t) } */
+function hellGate() {
+  const G = new THREE.Group(), blk = new THREE.MeshStandardMaterial({ color: 0x0b0707, roughness: 0.6, metalness: 0.4, emissive: 0x200202, emissiveIntensity: 0.5 });
+  for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(1.4, 12, 1.4), blk); p.position.set(s * 8, 6, 0); G.add(p); }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(18, 1.5, 1.2), blk); beam.position.y = 11.4; G.add(beam);
+  const lamps = []; for (let k = 0; k < 5; k++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff1a0a })); m.position.set((k - 2) * 1.6, 11.4, 0.7); G.add(m); lamps.push(m); }
+  const fl = softTex('rgba(255,200,80,1)', 'rgba(255,30,0,0)'), flames = [];
+  for (const s of [-1, 1]) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: fl, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); f.position.set(s * 8, 13.4, 0); f.scale.set(3, 4.5, 1); G.add(f); flames.push(f); }
+  const c = document.createElement('canvas'); c.width = 256; c.height = 32; { const x = c.getContext('2d'); for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { x.fillStyle = (i + j) % 2 ? '#d8cfc0' : '#0a0606'; x.fillRect(i * 16, j * 16, 16, 16); } }
+  const ct = new THREE.CanvasTexture(c); ct.colorSpace = THREE.SRGBColorSpace;
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(16, 2), new THREE.MeshBasicMaterial({ map: ct, polygonOffset: true, polygonOffsetFactor: -2 })); line.rotation.x = -Math.PI / 2; line.position.y = 0.06; G.add(line);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(16, 40), new THREE.MeshStandardMaterial({ color: 0x141011, roughness: 0.9 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.03, -20); G.add(road);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 4, 70, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3a0a, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); col.position.y = 35; G.add(col);
+  const lab = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTex('THE CIRCUIT', 'of the damned', '#ff3a1a'), transparent: true, depthWrite: false })); lab.scale.set(6.5, 1.6, 1); lab.position.y = 15.8; G.add(lab);
+  const light = new THREE.PointLight(0xff2a0a, 8, 22, 1.6); light.position.set(0, 9, 2); G.add(light);
+  return { G, tick(t) { const k = Math.floor(t * 1.4) % 7; lamps.forEach((m, i) => m.material.color.setHex(i < k ? 0xff1a0a : 0x2a0000)); flames.forEach((f, i) => f.scale.set(3 + Math.sin(t * 9 + i) * 0.5, 4.5 + Math.sin(t * 7 + i * 2) * 0.8, 1)); light.intensity = 6 + Math.sin(t * 13) * 2; } };
+}
+
 export function showAfterlife(o) {
   // (Hell is not where it begins: a Heaven first - too perfect - and the fall out of it. o.fake: that Heaven; o.fell: Hell itself)
   if (!o.heaven && !o.fell && !o.fake) return showAfterlife({ ...o, heaven: true, fake: true, candidates: [], onDone: () => showAfterlife({ ...o, fell: true }) });
@@ -160,10 +179,12 @@ export function showAfterlife(o) {
   // (Hell: the portals somewhere in the dark, spread round you - not ahead of you, not at the end of anything)
   const C = o.candidates || [], a0 = Math.random() * Math.PI * 2;
   const spots = heaven ? null : C.map((c, i) => { const a = a0 + i * (Math.PI * 2 / Math.max(2, C.length)) + (Math.random() - 0.5) * 0.8, r = 34 + Math.random() * 18; return [Math.sin(a) * r, Math.cos(a) * r]; });
+  // (Hell's own circuit: its gantry somewhere in the dark too, away from the portals)
+  const gateAt = heaven ? null : (() => { const a = a0 + Math.PI / Math.max(2, C.length) + Math.PI, r = 44; return [Math.sin(a) * r, Math.cos(a) * r - 10]; })();
   const rocks = [];   // (Hell's spires [x, z, base radius, height]: the spirit goes round them, the camera never inside one)
   /** inside a spire at height y (with a margin)? */
   const inRock = (x, z, y, m = 0.4) => rocks.some(([rx, rz, rb, h]) => { const rr = rb * Math.max(0, 1 - (y + 0.5) / h) + m; return Math.abs(x - rx) < rr && Math.hypot(x - rx, z - rz) < rr; });
-  const clear = (x, z, r = 7) => Math.hypot(x, z - 4) < r || (spots || []).some(([px, pz]) => Math.hypot(x - px, z - pz) < r);
+  const clear = (x, z, r = 7) => Math.hypot(x, z - 4) < r || (spots || []).some(([px, pz]) => Math.hypot(x - px, z - pz) < r) || (gateAt && Math.hypot(x - gateAt[0], z - gateAt[1]) < r + 6);
   const sky = heaven ? skyDome('#fff6dc', '#ffe3a8', '#ffffff') : skyDome('#0a0204', '#5a0c06', '#120202'); sc.add(sky);
   const hemi = new THREE.HemisphereLight(heaven ? 0xfff8e8 : 0xff6a3a, heaven ? 0xd8c8a0 : 0x200404, heaven ? 1.6 : 0.9); sc.add(hemi);
   const sun = new THREE.DirectionalLight(heaven ? 0xfff0c8 : 0xff4a1a, heaven ? 2.2 : 1.2); sun.position.set(-30, 60, -40); sc.add(sun);
@@ -248,16 +269,20 @@ export function showAfterlife(o) {
       const col = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.6, 60, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0x8a1010, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); col.position.y = 30; p.G.add(col); p.frame.push(col); }
     sc.add(p.G); return p; });
   const hums = heaven ? [] : ports.map(() => snd.hum());
+  // THE CIRCUIT OF THE DAMNED's gantry: two black pillars burning at the top, a beam with five red lights, the chequered
+  // line under it, a column of fire-light over it to find it by - and its own hum, lower than the portals'
+  const gate = gateAt ? hellGate() : null, gateHum = gate ? snd.hum() : null; let nearGate = false;
+  if (gate) { gate.G.position.set(gateAt[0], 0, gateAt[1]); gate.G.lookAt(0, 0, 4); sc.add(gate.G); }
   // the controls
   const keys = new Set(); let heading = Math.PI, mode = 'walk', t = 0, last = performance.now(), raf = 0, nearP = null;
-  const kd = (e) => { if (mode !== 'walk') return; const k = e.key.toLowerCase(); keys.add(k); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); if ((k === 'e' || k === 'enter') && nearP) enter(nearP); e.stopPropagation(); };
+  const kd = (e) => { if (mode !== 'walk') return; const k = e.key.toLowerCase(); keys.add(k); if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault(); if ((k === 'e' || k === 'enter') && nearP) enter(nearP); else if ((k === 'e' || k === 'enter') && nearGate) enterRace(); else if (k === 'escape' && !heaven && !fake) { finish(null); } e.stopPropagation(); };
   const ku = (e) => { keys.delete(e.key.toLowerCase()); };
   window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true);
   const fit = () => { const w = el.clientWidth || innerWidth, h = el.clientHeight || innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }; fit(); addEventListener('resize', fit);
-  const setHint = () => { hint.innerHTML = fake ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>' : C.length ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; <kbd>E</kbd>' : '<kbd>E</kbd>'; hint.classList.remove('gone'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.add('gone'), 7000); };
+  const setHint = () => { if (!heaven && !fake) { hint.innerHTML = '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; <kbd>E</kbd> &nbsp; <kbd>Esc</kbd> leave - you stay here'; hint.classList.remove('gone'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.add('gone'), 8000); return; } hint.innerHTML = fake ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>' : C.length ? '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> &nbsp; <kbd>E</kbd>' : '<kbd>E</kbd>'; hint.classList.remove('gone'); clearTimeout(hint._t); hint._t = setTimeout(() => hint.classList.add('gone'), 7000); };
   setHint(); setTimeout(() => el.querySelector('.al-title').classList.add('in'), 600); setTimeout(() => el.querySelector('.al-title').classList.remove('in'), 4200);
   const camPos = new THREE.Vector3(0, 4, 12), look = new THREE.Vector3(0, 1.5, -10);
-  el.__scarePh = () => scare?.ph || null;
+  el.__scarePh = () => scare?.ph || null; el.__race = () => { if (gate) { me.position.set(gate.G.position.x, 1.4, gate.G.position.z + 3); enterRace(); } return !!gate; };
   el.__al = { fallAt: () => (fall ? (fall.ph === 'hush' ? -1 : t - fall.tg) : null), dbg: () => ({ me: [me.position.x, me.position.z], near: nearP?.cand?.name || null, t, mode }), phase: () => (mode === 'exorcism' ? exo.phase : mode), place: (x, z) => { me.position.set(x, 1.4, z); camPos.set(x, 4, z + 7); }, echo: () => { echoAt = 0; }, ports: () => ports.map((p) => [p.G.position.x, p.G.position.z]), face: (x, z) => { heading = Math.atan2(x - me.position.x, z - me.position.z); }, stalkers: ST, show: (i = 1, d = 6) => { const m = ST[i]; if (m) m.G.position.set(me.position.x + Math.sin(heading) * d, 0, me.position.z + Math.cos(heading) * d); }, scare: () => { scareCool = 0; const s0 = ST[0]; if (s0) { s0.G.position.set(me.position.x + 1.5, 0, me.position.z + 1.5); } } };   // (a test's handles)
   const fwd = new THREE.Vector3(), FR = new THREE.Frustum(), PM = new THREE.Matrix4(), BX = new THREE.Vector3();
   const right = new THREE.Vector3();
@@ -350,8 +375,26 @@ export function showAfterlife(o) {
         mode = 'walk'; hint.style.opacity = '1'; el.classList.remove('exo'); me.visible = true; for (const s of trail) s.visible = true; me.position.set(0, 1.4, 4); heading = Math.PI; setHint();
       } });
   }
+  /** THE CIRCUIT: the race (ui/HellRace.js) - and back here after it, where you lost */
+  let raceN = 0;
+  function enterRace() {
+    if (mode !== 'walk' || !gate) return;
+    mode = 'race'; raceN++; keys.clear(); near.classList.remove('in'); hint.style.opacity = '0'; for (const h of hums) h.set(0, 0); gateHum.set(0, 0); tension?.set(0, 0);
+    fade.classList.add('in'); snd.duck(1.4);
+    setTimeout(() => {
+      fade.classList.remove('in');
+      runHellRace({ R, host: el, snd, audio: o.audio, me: o.me, ghosts: o.ghosts, laps: 2 }).then(() => {
+        // (back where you were, at its gantry: one of them saying it in your ear)
+        const g = gate.G.position, a = Math.atan2(-g.x, 4 - g.z); me.position.set(g.x + Math.sin(a) * 6, 1.4, g.z + Math.cos(a) * 6); heading = a;
+        camPos.set(me.position.x - Math.sin(a) * 7, 4, me.position.z - Math.cos(a) * 7); look.copy(me.position); cam.fov = 62; fit();
+        mode = 'walk'; hint.style.opacity = '1'; setHint(); echoAt = 6;
+        setTimeout(() => snd.voice(raceN > 1 ? 'Again. Again. Again.' : 'Again?', { kind: 'whisper', f0: 58, rate: 0.5, gain: 0.5, ring: 24, dist: 0.3, pan: Math.random() < 0.5 ? -1 : 1, thru: true }), 1800);
+      });
+    }, 1100);
+  }
   if (!C.length && !fake) { const kOnce = (e) => { if (e.key === 'e' || e.key === 'Enter') { window.removeEventListener('keydown', kOnce, true); finish(null); } }; window.addEventListener('keydown', kOnce, true); }
   const tick = (now) => {
+    if (mode === 'race') { last = now; raf = requestAnimationFrame(tick); return; }   // (the circuit: it draws itself - ui/HellRace.js)
     const dt = Math.max(0, Math.min(window.__f1FastClock ? 0.3 : 0.05, (now - last) / 1000)); last = now; t += dt;   // (__f1FastClock: the tests', on a slow machine)
     if (mode === 'walk') {
       const turn = (keys.has('a') || keys.has('arrowleft') ? 1 : 0) - (keys.has('d') || keys.has('arrowright') ? 1 : 0), go = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 0.6 : 0);
@@ -370,7 +413,11 @@ export function showAfterlife(o) {
       camPos.lerp(want, 1 - Math.exp(-dt * 4)); look.lerp(new THREE.Vector3(me.position.x + Math.sin(heading) * 6, 1.6, me.position.z + Math.cos(heading) * 6), 1 - Math.exp(-dt * 5));
       // the nearest portal within reach
       nearP = null; let best = 6.5; for (const p of ports) { const d = Math.hypot(p.G.position.x - me.position.x, p.G.position.z - me.position.z); if (d < best) { best = d; nearP = p; } }
-      if (nearP) { near.style.setProperty('--c', nearP.cand.color || '#fff'); near.innerHTML = `${esc(nearP.cand.name)}<small><kbd>E</kbd></small>`; near.classList.add('in'); } else near.classList.remove('in');
+      nearGate = !!gate && !nearP && Math.hypot(gate.G.position.x - me.position.x, gate.G.position.z - me.position.z) < 9;
+      if (nearP) { near.style.setProperty('--c', nearP.cand.color || '#fff'); near.innerHTML = `${esc(nearP.cand.name)}<small><kbd>E</kbd></small>`; near.classList.add('in'); }
+      else if (nearGate) { near.style.setProperty('--c', '#ff3a1a'); near.innerHTML = 'THE CIRCUIT OF THE DAMNED<small>win, and you may leave &nbsp; <kbd>E</kbd></small>'; near.classList.add('in'); }
+      else near.classList.remove('in');
+      if (gate) { const d = Math.hypot(gate.G.position.x - me.position.x, gate.G.position.z - me.position.z); gateHum.set(0, Math.min(0.3, 3 / Math.max(4, d))); gate.tick(t); }
       // (Hell: the next echo, when it is time)
       if (echoes.length) { echoAt -= dt; if (echoAt <= 0) echoAt = snd.quiet() ? 1.5 : playEcho(); }
       if (fake) fakeTick(dt);

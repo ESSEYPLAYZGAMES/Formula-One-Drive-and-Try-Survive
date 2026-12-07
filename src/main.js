@@ -1051,7 +1051,7 @@ function openCareerHub() {
   // (the title decider's film, if the next round is one: made ready while the hub is up - it starts at once)
   setTimeout(() => { try { const C = S.career, pre = C && careerDecider(C, true); if (pre) prepareScene(pre.scene, pre.ctx); } catch (e) { /* played from scratch */ } }, 1500);
   $('menu').classList.remove('hidden');
-  openCareer({ roster: ROSTER, tracks: Object.keys(TRACKS), currentTrack: W.def?.id, helmet: helmetURL, onRace: careerRace, onHangout: careerHangout, audio, music: (on) => strings(on, { gain: 0.45 }), onClose: () => { S.career = null; syncLooks(null); careerSetup(false); $('step-setup').classList.add('hidden'); $('step-mode').classList.remove('hidden'); $('menu').classList.remove('hidden'); } });
+  openCareer({ roster: ROSTER, tracks: Object.keys(TRACKS), currentTrack: W.def?.id, helmet: helmetURL, onRace: careerRace, onHell: (c) => openHell(c), onHangout: careerHangout, audio, music: (on) => strings(on, { gain: 0.45 }), onClose: () => { S.career = null; syncLooks(null); careerSetup(false); $('step-setup').classList.add('hidden'); $('step-mode').classList.remove('hidden'); $('menu').classList.remove('hidden'); } });
 }
 function careerSetup(on) {
   for (const id of ['team-grid', 'driver-pick', 'custom-row']) { const el = $(id); if (el) el.style.display = on ? 'none' : ''; }
@@ -4652,6 +4652,26 @@ function traumaFrame(dt) {
   if (k > 0.05) { const a = k * 0.0045; camera.rotation.z += (Math.random() - 0.5) * a; camera.rotation.x += (Math.random() - 0.5) * a * 0.6; }
 }
 
+/** your car, for Hell's circuit (ui/HellRace.js) */
+function hellMe(C, d) { const l = (C.lost || []).find((x) => x.id === d.id) || {}, T = C.teams[l.team || d.team] || {}; return { name: d.name, color: l.color || T.color || '#e10600', color2: T.color2, team: l.team || d.team, number: d.number, helmet: d.helmet }; }
+/** who haunts you on it: the drivers lost in your career first, then the ones you fell out with, then whoever is left */
+function hellGhosts(C, d) {
+  const out = [], seen = new Set([d.id]), add = (x, team) => { if (!x || seen.has(x.id) || out.length >= 5) return; seen.add(x.id); out.push({ name: x.name, number: x.number, color: C.teams[team || x.team]?.color || x.color || '#bfeee4' }); };
+  for (const l of [...(C.lost || [])].reverse()) add(l, l.team);
+  for (const x of Object.values(C.drivers).filter((y) => y.alive && y.team && C.rapportOf(y.id) < 0).sort((a, b) => C.rapportOf(a.id) - C.rapportOf(b.id))) add(x);
+  for (const x of Object.values(C.drivers).filter((y) => y.alive && y.team).sort(() => Math.random() - 0.5)) add(x);
+  return out;
+}
+/** back down to Hell (the career menu, dead and damned): the place as you left it - the portals, the circuit - and out again */
+function openHell(C) {
+  const d = C.me; if (!d || d.alive) { openCareerHub(); return; }
+  let J = null; try { J = judge(C); } catch (e) { J = null; }
+  const team = C.team || {}, cands = (team.none ? [] : C.seatsOf(team.name) || []).filter((x) => x && x.alive && x.id !== d.id).map((x) => ({ id: x.id, name: x.name, number: x.number, team: team.name, color: team.color, color2: team.color2 }));
+  $('menu').classList.add('hidden'); deathVeil(true); audio.init(); audio.resume(); audio.silence?.(false);
+  try { showAfterlife({ heaven: false, fell: true, sum: Math.min(-1, J?.sum ?? -5), name: d.name, good: J?.good || [], bad: J?.bad || [], life: { wins: d.wins, podiums: d.podiums, starts: d.starts }, mate: cands[0]?.name, candidates: cands, audio, me: hellMe(C, d), ghosts: hellGhosts(C, d),
+    onDone: (id) => { deathVeil(false); if (id) { try { C.becomeDriver(id); C.damned = false; C.save(); } catch (e) { console.warn('[hell] the new driver', e); } } openCareerHub(); } }); }
+  catch (e) { console.warn('[hell]', e); deathVeil(false); openCareerHub(); }
+}
 function afterNews(hurt, then) {
   const C = S.weekend?.career, items = memorialItems(hurt), mine = C && hurt.find((c) => c.careerId && c.careerId === C.playerId && c.fate === 'killed');   // (hurt, not killed: the cards, like anyone)
   if (!C) S.lastLost = (S.lastLost || []).concat(hurt.filter((c) => c.fate === 'killed').map((c) => ({ name: c.name, number: c.number, team: c.team, color: c.color, helmet: c.helmet })));   // (remembered before the next race)
@@ -4665,7 +4685,7 @@ function afterNews(hurt, then) {
     showMourning({ name: d.name, number: d.number, team: l.team, starts: d.starts, wins: d.wins, podiums: d.podiums }, helmetURL({ name: d.name, helmet: d.helmet, color: l.color, number: d.number }, { blood: true }), () => {
       let J = null; try { J = fated(judge(C)); } catch (e) { J = null; }
       let ended = false;
-      const after = (id) => { audio.silence?.(false); deathVeil(false); if (!ended) { ended = true; endSession(); S.weekend = null; } if (id) { try { C.becomeDriver(id); C.save(); } catch (e) { console.warn('[afterlife] the new driver', e); } } openCareerHub(); };
+      const after = (id) => { audio.silence?.(false); deathVeil(false); if (!ended) { ended = true; endSession(); S.weekend = null; } if (id) { try { C.becomeDriver(id); C.damned = false; C.save(); } catch (e) { console.warn('[afterlife] the new driver', e); } } openCareerHub(); };
       // (then the afterlife - ui/Afterlife.js: Heaven or Hell as a place, the drivers you could become as portals in
       //  it, an exorcism to take one - ui/Exorcism.js - and your career goes on as them)
       const afterlife = () => {
@@ -4673,7 +4693,8 @@ function afterNews(hurt, then) {
         const team = C.team || {}, cands = (team.none ? [] : C.seatsOf(team.name) || []).filter((x) => x && x.alive && x.id !== d.id)
           .map((x) => ({ id: x.id, name: x.name, number: x.number, team: team.name, color: team.color, color2: team.color2 }));
         J = fated(J); FATE.force = null; FATE.buf = '';   // (the code, if typed as late as the candle)
-        try { showAfterlife({ heaven: J.heaven, sum: J.sum, name: d.name, good: J.good, bad: J.bad, life: { wins: d.wins, podiums: d.podiums, starts: d.starts }, mate: cands[0]?.name, candidates: cands, audio, onDone: (id) => after(id) }); } catch (e) { console.warn('[afterlife]', e); after(null); }
+        C.damned = !J.heaven; try { C.save(); } catch (e) { /* not saved */ }   // (Hell: yours to stay in - the career menu takes you back, openHell)
+        try { showAfterlife({ heaven: J.heaven, sum: J.sum, name: d.name, good: J.good, bad: J.bad, life: { wins: d.wins, podiums: d.podiums, starts: d.starts }, mate: cands[0]?.name, candidates: cands, audio, me: hellMe(C, d), ghosts: hellGhosts(C, d), onDone: (id) => after(id) }); } catch (e) { console.warn('[afterlife]', e); after(null); }
       };
       if (J) { audio.silence?.(false); afterlife(); } else after();   // (no verdict shown: where you are going is found out there)
     }, { audio, helmet3d: { name: d.name, helmet: d.helmet, color: l.color, number: d.number } });
@@ -6016,7 +6037,7 @@ function frame(now) {
 // ---------------------------------------------------------------------------
 {
   document.body.classList.add('home');   // (also in index.html; an Artifact host supplies its own <body>)
-  window.__F1 = { hosp: { open: hospOpen, HOSP, Career, fromCrash: hospFromCrash, funeralFor, helmetTribute, careerRace },  PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
+  window.__F1 = { hell: { openHell, hellMe, hellGhosts }, hosp: { open: hospOpen, HOSP, Career, fromCrash: hospFromCrash, funeralFor, helmetTribute, careerRace },  PRE, W, S, settings, scene, camera, renderer, input, hud, camCtl, spray, show, audio, AIDriver, AI_TUNE, AI_CAL, applyCalibration, chunks, debris, fire, respawnMesh,
     /** (tests: one frame drawn as the crash camera draws it - through its composer - and the programs that compiled) */
     crashFrame() { const n0 = renderer.info.programs.length; ensureCrashComposer(); crashPass.uniforms.uBlur.value = 0.6; crashPass.uniforms.uSat.value = 1.5; crashComposer.render(); return renderer.info.programs.length - n0; },
     /** (tests: the crash director, and the camera as drawn - terrainLift() lifts it for the frame and returns the undo; renderView() draws a frame through it) */

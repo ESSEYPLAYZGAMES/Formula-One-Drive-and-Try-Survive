@@ -1814,7 +1814,7 @@ function click(e) {
     closePop(); go(d.tab, { ...(MEM[`${d.tab}/${s}`] || {}), sub: s, ...(d.cr != null ? { cr: +d.cr } : {}) }); return;
   }
   if (d.a) { action(d.a, b, d); return; }
-  if (d.become) { c.becomeDriver(d.become); c.save(); go('overview', {}, { fresh: true }); return; }
+  if (d.become) { c.becomeDriver(d.become); c.damned = false; c.save(); go('overview', {}, { fresh: true }); return; }
   let r = null;
   try { r = techClick(c, d, S); } catch (err) { console.warn('CareerHub: the tech tree click failed', err); }
   // (an upgrade picked from the factory's queue opens it in the tree; in the tree itself only the columns it touched change)
@@ -1856,6 +1856,7 @@ function action(a, b, d) {
       const k = curtain('#05060c'); k.cover(200).then(() => { closeCareer(); o.onClose?.(); k.reveal(260); });
       return;
     }
+    case 'hell': o.music?.(false); closePop(); closeCareer(); o.onHell?.(c); return;   // (dead and damned: back down - main.js openHell)
     case 'race': o.music?.(false); if (d.sim === 'race') c.simQuali(); closePop(); closeCareer(); o.onRace?.(c, d.sim || null); return;
     case 'racemenu': openRaceMenu(b); return;
     // (the whole weekend simulated: no circuit to load; the round's report comes up)
@@ -2319,6 +2320,7 @@ function briefingHTML(c, S, H) {
   if (c.needsDriver) {
     const seats = c.seatsOf(team.name);
     return `<div class="wk nd"><div class="wk-hero"><div class="wk-hl"><h2>${esc(me?.alive === false ? `${me.name} is gone.` : 'You have no driver.')}</h2><p class="lead">The story goes on with someone else. Choose who you are now: one of ${esc(team.none ? 'the team' : team.name)}'s drivers, under their contract - or abandon the career (the gear) and start again with a new rookie.</p></div></div>
+      ${c.damned ? '<button class="pick" data-a="hell" style="--c:#ff3a1a"><b>Return to Hell</b><small>You are still there. The circuit is waiting.</small></button>' : ''}
       <div class="nd-seats">${seats.map((d) => `<button class="pick" data-become="${d.id}" style="--c:${esc(team.color)}"><b>${esc(d.name)} <span class="muted">#${d.number}</span></b><small>rating ${Math.round(d.rating * 100)} · ${d.starts} starts</small></button>`).join('') || `<div class="reserve" style="grid-column:1/-1"><span class="grow">Nobody to take over: abandon the career from the gear and start again with a new rookie.</span></div>`}</div>
       ${calStrip(c)}</div>`;
   }
