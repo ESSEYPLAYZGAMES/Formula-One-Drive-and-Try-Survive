@@ -211,7 +211,7 @@ export async function runHellRace(o = {}) {
   const fling = (obj, from, toward, spin = 6) => { const v = toward.clone().sub(from).normalize().multiplyScalar(rnd(4, 9)); v.y = rnd(4, 9); debris.push({ obj, v, w: new THREE.Vector3(rnd(-spin, spin), rnd(-spin, spin), rnd(-spin, spin)), t0: tt }); };
 
   // ---- the loop --------------------------------------------------------------------------------------------------------
-  let tt = 0, last = performance.now(), raf = 0, start = 0, lightsOut = false, done = null;
+  let tt = 0, last = performance.now(), raf = 0, start = 0, lightsOut = false, done = null, keysOff = false;
   const camP = new THREE.Vector3(), camL = new THREE.Vector3(), tmp = new THREE.Vector3(), q = new THREE.Quaternion(), M3 = new THREE.Matrix4(), fwd = new THREE.Vector3();
   const place = (c) => { if (!c.mesh) return; const i = idx(c.s); const p = at(c.s, c.x, 0, tmp); const t = T[i], u = U[i], z = new THREE.Vector3().crossVectors(t, u);
     M3.makeBasis(t, u, z); q.setFromRotationMatrix(M3); if (c.yaw) q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), c.yaw));
@@ -220,11 +220,14 @@ export async function runHellRace(o = {}) {
   setTimeout(() => card.classList.add('in'), 300); setTimeout(() => card.classList.remove('in'), 4200);
   say('Win. And you may leave.', at(0, 0, 4), { kind: 'choir', f0: 55, rate: 0.5, gain: 0.7 });
   const result = new Promise((res) => { done = res; });
+  // (tests: where everyone is, and a jump - everyone moved on to a fraction of the race, you just ahead, the lights out)
+  window.__hellRace = { state: () => ({ tt, lights: lightsOut, rig: rig?.ph || null, you: { s: you.s, lap: you.lap, v: you.v }, pos: psEl.textContent, parts: rig?.nextPart ?? 0, figures: figures.length }),
+    jump: (f) => { lightsOut = true; start = tt; const d = f * total; cars.forEach((c, k) => { const p = d - (c.me ? 0 : 12 + k * 9); c.lap = Math.floor(p / L); c.s = p - c.lap * L; c.v = 60; }); for (const e of ev) if (e.at < d) e.done = true; } };
 
   const tick = (now) => {
     raf = requestAnimationFrame(tick);
     const dt = Math.max(0, Math.min(window.__f1FastClock ? 0.1 : 0.05, (now - last) / 1000)); last = now; tt += dt;
-    seaM.uniforms.t.value = tt;
+    seaM.uniforms.t.value = tt; if (lightsOut && !keysOff) { keysOff = true; $('.keys').style.opacity = '0'; }
     // the lights: one by one, then out
     if (!lightsOut) { const k = Math.floor(Math.max(0, tt - 3.4) / 0.9); lamps.forEach((m, i) => m.material.color.setHex(i < k ? 0xff1a0a : 0x220000));
       if (k >= 5 && tt > 3.4 + 5 * 0.9 + 0.4 + Math.random() * 0.6) { lightsOut = true; start = tt; lamps.forEach((m) => m.material.color.setHex(0x220000)); snd?.clang?.(0.6, true); $('.keys').style.opacity = '0'; } }
@@ -288,6 +291,7 @@ export async function runHellRace(o = {}) {
         rig.ph = 'pick'; rig.t2 = tt; for (const c of cars) if (c.ghost) { c.parked = true; c.v = 0; c.s = you.s + rnd(10, 26); c.lap = you.lap; c.x = rnd(-5, 5); c.yaw = Math.PI * rnd(0.7, 1.3); }
         for (let k = 0; k < 7; k++) { const m = stalker(); const a = (k / 7) * Math.PI * 2; const p = at(you.s + Math.cos(a) * 6, Math.sin(a) * 5.5, 0); m.G.position.copy(p); m.G.lookAt(at(you.s, you.x, 0)); m.G.rotation.x = 0; m.G.rotation.z = 0; sc.add(m.G); figures.push(m); }
         for (let k = 0; k < 6; k++) arm(you.s + rnd(-3, 3), (k % 2 ? 1 : -1) * rnd(1.2, 2.2));
+        { const L0 = new THREE.PointLight(0xff2a10, 40, 16, 1.6); at(you.s, you.x, 3, L0.position); sc.add(L0); rig.lamp = L0; }   // (a red light on it: them round it, lit from below)
         rig.parts = []; you.mesh?.group.traverse((x) => { if (x.isMesh && x.visible) rig.parts.push(x); }); rig.parts.sort(() => Math.random() - 0.5); rig.nextPart = 0; rig.wheels = (you.mesh?.wheels || []).slice(); rig.laughAt = 0;
       }
       if (rig.ph === 'pick') {
@@ -312,7 +316,7 @@ export async function runHellRace(o = {}) {
     if (!rig || rig.ph === 'grab') eng.set(you.v, thr, !!rig);
     // ---- the camera: behind you, low; at the end, round the car among them
     const i = idx(you.s), yp3 = at(you.s, you.x, 0);
-    if (rig && rig.ph === 'pick') { const v = tt - rig.t2, a = v * 0.35; camP.lerp(yp3.clone().addScaledVector(T[i], Math.cos(a) * 9).addScaledVector(N[i], Math.sin(a) * 9).addScaledVector(U[i], 2.2 + v * 0.15), 1 - Math.exp(-dt * 2)); camL.lerp(yp3.clone().addScaledVector(U[i], 1.0), 1 - Math.exp(-dt * 3)); }
+    if (rig && rig.ph === 'pick') { const v = tt - rig.t2, a = 0.6 + v * 0.3, r = Math.max(3.2, 6.2 - v * 0.25); camP.lerp(yp3.clone().addScaledVector(T[i], Math.cos(a) * r).addScaledVector(N[i], Math.sin(a) * r).addScaledVector(U[i], 1.1), 1 - Math.exp(-dt * 2.5)); camL.lerp(yp3.clone().addScaledVector(U[i], 1.6 + v * 0.12), 1 - Math.exp(-dt * 3)); }   // (low among them, closing in, looking up at them)
     else { const back = 7.5 + you.v * 0.02, want = yp3.clone().addScaledVector(T[i], -back).addScaledVector(U[i], 2.4); camP.lerp(want, 1 - Math.exp(-dt * (tt < 0.2 ? 60 : 7))); camL.lerp(at(you.s + 14, you.x * 0.6, 1.2), 1 - Math.exp(-dt * 9)); }
     const shake = (rig && rig.ph !== 'pick' ? 0.25 : 0) + (Math.abs(you.x) > W / 2 - 1.1 ? 0.15 : 0) + you.v * 0.0012;
     cam.position.copy(camP).add(tmp.set((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake)); cam.up.copy(U[i]); cam.lookAt(camL);
@@ -328,7 +332,7 @@ export async function runHellRace(o = {}) {
     setTimeout(() => {
       for (const c of [...cars, headOnCar].filter(Boolean)) { try { sc.remove(c.mesh?.group); c.mesh?.dispose(); } catch (e) { /* gone */ } }
       for (const x of own) { try { x.dispose(); } catch (e) { /* gone */ } }
-      ui.remove(); done({ lost: true, skipped: !!skipped });
+      ui.remove(); window.__hellRace = null; done({ lost: true, skipped: !!skipped });
     }, 400);
   }
   return result;

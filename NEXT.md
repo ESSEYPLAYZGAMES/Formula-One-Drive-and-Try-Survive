@@ -1,3 +1,39 @@
+# V2.97 (2026-12-07): Hell you can stay in, and its circuit; your driver visible while you edit your look; the home fits a big screen
+
+Asked for: "Fully realize hell to be stayable, make there be like a hell track only accesible through hell and you race
+against ghosts who haunt you and there are jumpscares and it's a surreal track with windy corners and scary screams but
+if you win you get a chance at redemption - make it rigged so you always lose near the end and they all laugh at you as
+you start to be picked apart". And: "I cant see my driver update live, and the home screen has weird proportions and
+blank space on the top".
+
+## Hell you can stay in (ui/Afterlife.js, main.js openHell, ui/CareerHub.js)
+- Esc in Hell leaves it without taking a body: you stay damned (career.damned). The career menu's "is gone" page then
+  has RETURN TO HELL - the place as you left it, the portals, the circuit - for as long as you stay dead. Taking a body
+  (a portal, or choosing a driver in the menu) ends it.
+
+## THE CIRCUIT OF THE DAMNED (ui/HellRace.js) - only through Hell
+- In Hell's dark, away from the portals: a burning gantry, five red lights, a column of fire-light, its own hum. E.
+- The track: a winding, climbing, dropping ribbon of black asphalt with cracks of fire and kerbs of bone and blood,
+  banked into its corners, over a sea of fire with no ground under it; bone ribs arching over it, spires hanging
+  upside down from the dark, faces the size of clouds in the sky, a red eye for a moon, them standing in the corners
+  turning their heads as you pass. Two laps.
+- You race your own car against the ghosts of the drivers lost in your career, then the ones you fell out with:
+  glass-pale cars that make no sound, pass straight through you (a cold flash, their voice in your ear: "You were right
+  behind me", "Why didn't you lift?"), keep right behind you and let you lead. "Win. And you may leave."
+- On the way: screams in the corners, one of them standing in the road (at you, the stinger), the lights going out,
+  one of them coming the other way through you, handprints in blood on the lens and a choir: YOU WILL NOT WIN.
+- Rigged: into the last lap, the line in sight, the hands come up out of the road and take hold of the car, the engine
+  dies, they go by one by one laughing. Short of the line you stop. They come back and stand round the car laughing,
+  lit red from below, while the hands take it apart - the wheels, then the rest, piece by piece - and pull it under.
+  Back in Hell, at the gantry: "Again?" Esc in the race gives up - that is losing too.
+
+## Fixed
+- YOUR LOOK (the new career's step, and the hub's Look page) in the HQ themes: the studio your figure stands in was
+  hidden under the theme's scenery and the page covered the whole stage - you edited a figure you could not see. The
+  studio now shows while a figure is in it, the page is a card on its left, the figure framed beside it, live.
+- The home screen on a big window: it grows with it (wider, the cards taller, the title bigger) instead of a strip in
+  the middle of empty space; every card's description has two lines' room, so the four titles line up.
+
 # V2.96 (2026-11-28): surviving the big one - the hospital; losing someone else - the funeral
 
 Asked for: "Add 1 and 2, the TV in hospital should be like a gta style tv that you can turn off and on, watch or not,
