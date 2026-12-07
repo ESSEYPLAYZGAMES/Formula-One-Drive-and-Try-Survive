@@ -169,7 +169,7 @@ body.home .card em { grid-row: auto; margin-bottom: 8px; }
 body.home .card em, body.home .card b, body.home .card i, body.home .card small.live { text-shadow: 0 1px 10px rgba(0,0,0,.7); }
 body.home .card b, body.home .card i, body.home .card small.live { grid-column: 1; }
 body.home .card b { font-size: 22px; }
-body.home .card i { color: rgba(238,241,247,.72); }
+body.home .card i { color: rgba(238,241,247,.72); min-height: 2.7em; }   /* (two lines' room for every description: the four titles on one line) */
 body.home .card::after { top: auto; bottom: 22px; margin: 0; }
 body.home .card:hover { transform: translate3d(0, -4px, 0); border-color: rgba(255,255,255,.35); background-color: #0b0d14; }
 body.home .card:hover .ci { transform: scale(1.03); }
@@ -187,6 +187,8 @@ body.home #race-again { align-self: center; }
 .home-foot .keys { display: inline-flex; align-items: center; gap: 4px; }
 .home-foot kbd { color: var(--dim); padding: 2px 5px; font-size: 9.5px; }
 body.home .home-foot .memoriam { flex: 1 1 420px; }
+/* (a big window: the home grows with it - wider, the cards taller - instead of a strip floating in the middle of it) */
+@media (min-width: 1300px) and (min-height: 700px) { body.home #menu > .brand, body.home #step-mode { width: min(1560px, 84vw); } body.home .brand h1 { font-size: clamp(36px, 3vw, 54px); } body.home .brand h1 span { font-size: clamp(20px, 1.5vw, 26px); } body.home .card { min-height: clamp(240px, 42vh, 470px); } body.home .card b { font-size: clamp(22px, 1.6vw, 30px); } body.home .card i { font-size: clamp(12px, .8vw, 14px); } }
 @media (max-width: 800px) {
   body.home .cards { flex-direction: column; gap: 10px; }
   body.home .card { flex: none; min-height: 96px; }

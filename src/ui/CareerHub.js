@@ -642,7 +642,7 @@ const WHITE = new THREE.Color('#ffffff'), WARM = new THREE.Color('#ffe9d2'), BGP
 const ease3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
 class Showroom {
   constructor(host) {
-    this.canvas = document.createElement('canvas'); this.canvas.className = 'ch-3d'; host.prepend(this.canvas);
+    this.host = host; this.canvas = document.createElement('canvas'); this.canvas.className = 'ch-3d'; host.prepend(this.canvas);
     const R = this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
     R.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1)); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.02;
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -733,6 +733,8 @@ class Showroom {
   setPortrait(on, who = 'page') {
     // (who: the page asking - your look, her style; the light stays while either still wants it)
     const W = this.portWho || (this.portWho = new Set()); if (on) W.add(who); else W.delete(who);
+    this.host?.toggleAttribute?.('data-studio', W.size > 0);   // (a figure in the studio: the HQ's themes show the studio while it is - ui/DriverHQ.js)
+    if (this.host) { const h = this.host; requestAnimationFrame(() => layout(h)); setTimeout(() => layout(h), 320); }   // (the panel's new width: the figure framed beside it again)
     const to = W.size ? 1 : 0; if (to === (this.portTo ?? 0)) return; this.portTo = to; this.portFrom = this.port ?? 0; this.portU = 0; this.dirty = true;
   }
   _mood() {

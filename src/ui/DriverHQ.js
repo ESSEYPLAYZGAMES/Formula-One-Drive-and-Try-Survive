@@ -59,7 +59,10 @@ const FRAME = `
 #career[data-hq] > .ch-3d, #career[data-hq] > .ch-ui { position: absolute; inset: 0; }
 #career[data-hq] > .ch-ui { z-index: 2; }
 #career[data-hq] .ch-3d { opacity: 0; pointer-events: none; transition: opacity .4s ease; }
-#career[data-hq][data-studio] .ch-3d { opacity: 1; pointer-events: auto; }
+#career[data-hq][data-studio] .ch-3d { opacity: 1; pointer-events: auto; z-index: 2; }
+/* (your figure in the studio - YOUR LOOK, the wizard's and the hub's: the studio over the theme's scenery, the page a card on its left, the figure beside it) */
+#career[data-hq][data-studio] .ch-ui { z-index: 3; pointer-events: none; }
+#career[data-hq][data-studio] .vc-scene { visibility: hidden; }
 #career[data-hq][data-studio]::before, #career[data-hq][data-studio]::after { opacity: 0; }
 #career[data-hq] { --top: 64px; --rail: 196px; --pad: 0px; --gap: 10px; }
 /* the bar */
@@ -149,7 +152,8 @@ const VICE_CARDS = `
 #career[data-hq][data-tone="vice"] .ch-title h1 { text-shadow: 0 0 10px rgba(255,63,164,.65); }
 `;
 /** the driver hub's whole stylesheet: its own on the HQ's colours, then the HQ's, then the frame */
-export const driverHQCSS = (own) => `${hqSkin(own)}\n${HQ_ON_CAREER}\n${FRAME}\n${SCENE_CSS('#career')}\n${VICE_CARDS}`;
+export const driverHQCSS = (own) => `${hqSkin(own)}\n${HQ_ON_CAREER}\n${FRAME}\n${SCENE_CSS('#career')}\n${VICE_CARDS}#career[data-hq][data-studio] .ch-panel.glass { right: auto; bottom: 14px; width: clamp(480px, 40vw, 600px); border-radius: 14px; background: color-mix(in srgb, var(--panel, #15121f) 96%, transparent); border: 1px solid var(--line, rgba(255,255,255,.12)); box-shadow: 0 18px 44px -18px rgba(0,0,0,.65); }
+`;
 /** the HQ's colours onto the hub (the team's colour the accent, the ground kept for the team - ui/HQKit.js) */
 export function driverTheme(el, c) {
   const t = c?.team || c?.teams?.[c?.myTeam] || null;
