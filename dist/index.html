@@ -576,7 +576,7 @@ body.f1-dead #hud, body.f1-dead #standings, body.f1-dead #results { display: non
   <div id="standings"></div>
   <div id="radio" class="hidden"><b>ENGINEER</b><span></span></div>
   <div id="box-cue" class="hidden"><b>YOUR BOX</b><span id="box-dist">--</span></div>
-  <div id="hud-help">WASD/Arrows drive · Space handbrake · Shift/X ERS (hold) · DRS automatic (F to shut) · Backspace flashback · P pit · L racing line · V camera · C look back · Q/E look left/right · T telemetry · H halo · M mute · Esc menu</div>
+  <div id="hud-help">WASD/Arrows drive · Shift sharper steering · Space/X ERS (hold) · DRS automatic (F to shut) · Backspace flashback · P pit · L racing line · V camera · C look back · Q/E look left/right · T telemetry · H halo · M mute · Esc menu</div>
 </div>
 
 <!-- ===== PIT MENU ===== -->
@@ -606,7 +606,7 @@ body.f1-dead #hud, body.f1-dead #standings, body.f1-dead #results { display: non
     <div class="brand-line"></div>
     <h1 id="brand-title">FORMULA 1<span id="brand-sub">SIMULATOR</span></h1>
     <!-- the build's version: +0.01 with every build handed out -->
-    <span id="app-ver" title="Version">V2.97</span>
+    <span id="app-ver" title="Version">V2.98</span>
     <div id="menu-sub">Real circuits built from OpenStreetMap</div>
   </div>
   <div id="loading" class="hidden"><div class="ld"><i></i></div><span>Building the circuit from OpenStreetMap…</span></div>
@@ -694,6 +694,7 @@ body.f1-dead #hud, body.f1-dead #standings, body.f1-dead #results { display: non
             <div class="grid2">
               <div class="opt drv-only"><div class="lbl">Starting tyre</div><div class="seg k-seg" id="opt-tyre" data-tyre><button data-v="SOFT" class="c-soft sel">S</button><button data-v="MEDIUM" class="c-medium">M</button><button data-v="HARD" class="c-hard">H</button><button data-v="INTER" class="c-inter">I</button><button data-v="WET" class="c-wet">W</button></div></div>
               <div class="opt drv-only"><div class="lbl">Assists</div><div class="seg k-seg" id="opt-assist"><button data-v="full" class="sel">TC+ABS</button><button data-v="abs">ABS</button><button data-v="none">None</button></div></div>
+              <div class="opt drv-only"><div class="lbl">Keyboard steering</div><div class="seg k-seg" id="opt-steer"><button data-v="precise" class="sel" title="A / D turn gently; hold Shift for full lock">Precise</button><button data-v="classic" title="Every press goes to full lock">Classic</button></div></div>
               <div class="opt drv-only"><div class="lbl">Racing line (L)</div><div class="seg k-seg" id="opt-line"><button data-v="on" class="sel">On</button><button data-v="off">Off</button></div></div>
               <div class="opt drv-only"><div class="lbl">Flashbacks</div><div class="seg k-seg" id="opt-fb"><button data-v="off">Off</button><button data-v="inf" class="sel">Unlimited</button></div></div>
               <div class="opt"><div class="lbl">Volume</div><div class="vol-row"><input type="range" id="vol-menu" class="vol" min="0" max="100" step="1"><span class="vol-val"></span></div></div>
@@ -715,8 +716,8 @@ body.f1-dead #hud, body.f1-dead #standings, body.f1-dead #results { display: non
             </dl></div>
             <div class="su-keys drv-only"><div class="lbl">Controls · keyboard or gamepad</div><dl>
               <div><dt><kbd>WASD</kbd> <kbd>Arrows</kbd></dt><dd>Drive</dd></div>
-              <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
-              <div><dt><kbd>Shift</kbd> <kbd>X</kbd></dt><dd>ERS boost (hold)</dd></div>
+              <div><dt><kbd>Shift</kbd> + <kbd>A</kbd> <kbd>D</kbd></dt><dd>Steer sharper: full lock (A / D alone turn gently)</dd></div>
+              <div><dt><kbd>Space</kbd> <kbd>X</kbd></dt><dd>ERS boost (hold)</dd></div>
               <div><dt><kbd>F</kbd></dt><dd>Shut the DRS (it opens itself)</dd></div>
               <div><dt><kbd>Backspace</kbd></dt><dd>Flashback</dd></div>
               <div><dt><kbd>P</kbd></dt><dd>Pit stop</dd></div>
@@ -147349,11 +147350,13 @@ return { Debris };
 __m['src/input/Input.js'] = (() => {
 
 // Keyboard + gamepad input with smoothing for digital steering.
+/** A / D without Shift: this much of the lock the speed allows (Shift: all of it) */
+const HALF_LOCK = 0.5;
 class Input {
   constructor() {
     this.keys = new Set();
     this.pressedSet = new Set();
-    this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = 0; this.ers = 0; this.look = 0; this.lookBack = false;
+    this.classic = false; this.steer = 0; this.throttle = 0; this.brake = 0; this.handbrake = 0; this.ers = 0; this.look = 0; this.lookBack = false;
     this.enabled = true;
     window.addEventListener('keydown', (e) => {
       if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
@@ -147376,8 +147379,11 @@ class Input {
     if (k.has('KeyD') || k.has('ArrowRight')) sT -= 1;
     if (k.has('KeyW') || k.has('ArrowUp')) thT = 1;
     if (k.has('KeyS') || k.has('ArrowDown')) brT = 1;
-    this.handbrake = k.has('Space') ? 1 : 0;
-    this.ers = (k.has('ShiftLeft') || k.has('ShiftRight') || k.has('KeyX')) ? 1 : 0;   // ERS deploy: held
+    this.handbrake = 0;   // (no handbrake key: Space is the ERS now)
+    this.ers = (k.has('Space') || k.has('KeyX')) ? 1 : 0;   // ERS deploy: held (Space, or X)
+    // (Shift: the steering sharper - A / D alone turn to half the lock the speed allows, with Shift to all of it.
+    //  this.classic: the old way, every press to full lock - the setup's Steering option)
+    const sharp = k.has('ShiftLeft') || k.has('ShiftRight');
     let drs = k.has('KeyF');                                                                // DRS: a press opens / closes it
     let analog = false;
     // head: Q / E look left / right, C looks back (right stick and R3 on a pad)
@@ -147401,9 +147407,10 @@ class Input {
     // steering: digital -> rate-limited, speed-sensitive; analog -> light smoothing
     if (analog) this.steer += (sT - this.steer) * Math.min(1, dt * 18);
     else {
-      const rate = sT !== 0 ? (2.2 + 4 / (1 + speed / 20)) : 6;
-      if (sT === 0) { const d = Math.sign(this.steer) * rate * dt; this.steer = Math.abs(d) >= Math.abs(this.steer) ? 0 : this.steer - d; }
-      else this.steer = Math.max(-1, Math.min(1, this.steer + Math.sign(sT - this.steer) * rate * dt));
+      const tgt = sT === 0 ? 0 : this.classic || sharp ? sT : sT * HALF_LOCK;
+      // (out toward the target at the speed-sensitive rate; back toward the middle - letting go, or Shift let go - quicker)
+      const back = Math.abs(tgt) < Math.abs(this.steer) && Math.sign(tgt || this.steer) === Math.sign(this.steer), rate = sT !== 0 && !back ? (2.2 + 4 / (1 + speed / 20)) : 6;
+      const d = tgt - this.steer, st = rate * dt; this.steer = Math.max(-1, Math.min(1, Math.abs(d) <= st ? tgt : this.steer + Math.sign(d) * st));
     }
     this.throttle += (thT - this.throttle) * Math.min(1, dt * (thT > this.throttle ? 7 : 14));
     this.brake += (brT - this.brake) * Math.min(1, dt * (brT > this.brake ? 9 : 14));
@@ -203472,7 +203479,7 @@ function setTimeOfDay(mode) {
 // is ui/Motion.js's: only transform and opacity, nothing over 260 ms, none at all with reduced motion.
 // ---------------------------------------------------------------------------
 Kit.ensureMotion();
-const settings = { track: 'lasvegas', mode: 'quick', driver: null, tpTeam: null, len: 5, grid: 'quali', slot: 1, tyre: 'SOFT', weather: 'dry', time: 'night', assist: 'full', aggr: 1.0, diff: 75, stewards: 50, sc: 'on', fail: 'on', fb: 'inf', intro: 'on', rounds: 3, custom: { name: 'E. Esselink', color: '#00d4ff', tier: 1 } };
+const settings = { track: 'lasvegas', mode: 'quick', driver: null, tpTeam: null, len: 5, grid: 'quali', slot: 1, tyre: 'SOFT', weather: 'dry', time: 'night', assist: 'full', steer: 'precise', aggr: 1.0, diff: 75, stewards: 50, sc: 'on', fail: 'on', fb: 'inf', intro: 'on', rounds: 3, custom: { name: 'E. Esselink', color: '#00d4ff', tier: 1 } };
 /** AI pace slider (0-100) -> cornering commitment multiplier for every AI driver (0.94 .. 1.02; 75 = the tuned default) */
 const skillOf = (diff) => 0.94 + 0.08 * (diff / 100);
 const diffName = (d) => (d < 20 ? 'Rookie' : d < 40 ? 'Amateur' : d < 60 ? 'Semi-pro' : d < 80 ? 'Pro' : d < 95 ? 'Elite' : 'Legend');
@@ -203531,6 +203538,7 @@ wireSeg('opt-tyre', 'tyre', String);
 wireSeg('opt-weather', 'weather', String, (w) => { if (W.trackMesh) { setTimeOfDay(settings.time); applyWeather(weatherWetness(w)); } });
 wireSeg('opt-time', 'time', String, (t) => { if (W.trackMesh) { setTimeOfDay(t); applyWeather(weatherWetness(settings.weather)); } });
 wireSeg('opt-assist', 'assist', String);
+wireSeg('opt-steer', 'steer', String);   // (keyboard steering: precise - A / D half the lock, Shift all of it - or classic, every press full lock)
 wireSeg('opt-aggr', 'aggr', Number);
 wireSeg('opt-sc', 'sc');
 wireSeg('opt-fail', 'fail');
@@ -203731,7 +203739,7 @@ function outline(id) {
 
 // ---- your last set-up (a convenience kept in this browser only) -----------------------------------------------------
 const QUICK_KEY = 'f1sim-quick';
-const QUICK_FIELDS = ['track', 'mode', 'driver', 'tpTeam', 'len', 'grid', 'slot', 'tyre', 'weather', 'time', 'assist', 'aggr', 'diff', 'stewards', 'sc', 'fail', 'fb'];
+const QUICK_FIELDS = ['track', 'mode', 'driver', 'tpTeam', 'len', 'grid', 'slot', 'tyre', 'weather', 'time', 'assist', 'aggr', 'diff', 'stewards', 'sc', 'fail', 'fb', 'steer'];
 /** this quick race or time trial's set-up, kept for the home's RACE AGAIN and the next visit to the settings */
 function saveQuick() {
   const o = { v: 1 }; for (const k of QUICK_FIELDS) o[k] = settings[k];
@@ -208835,7 +208843,7 @@ function frame(now) {
   const halted = (PHOTO.on ? !PHOTO.live : S.paused) || hud.pit.open || !!S.fb || NEWS.fading || !!S.simming || (TP.on && (TP.paused || !!TP.form)) || (!!TP.rep && !TP.rep.win) || !!TP.hl;   // (TP.form: the formation lap - the race itself waits on the grid)   // (a whole-picture replay - the highlights: the race holds; one in its window does not)
 
   if (d && !halted) {
-    input.update(dt, p ? p.speed : 0);
+    input.classic = settings.steer === 'classic'; input.update(dt, p ? p.speed : 0);
     // the crash director slows the race (the camera and the screen keep real time); the player's controls are off
     // while the wreck is still moving - the steering nudges it (aftertouch)
     const ts = crashCam.on ? crashCam.timeScale : 1, sdt = dt * ts, crashing = crashCam.on && !crashCam.resolved;

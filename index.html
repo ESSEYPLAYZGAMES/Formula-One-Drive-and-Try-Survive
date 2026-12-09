@@ -67,7 +67,7 @@
   <div id="standings"></div>
   <div id="radio" class="hidden"><b>ENGINEER</b><span></span></div>
   <div id="box-cue" class="hidden"><b>YOUR BOX</b><span id="box-dist">--</span></div>
-  <div id="hud-help">WASD/Arrows drive · Space handbrake · Shift/X ERS (hold) · DRS automatic (F to shut) · Backspace flashback · P pit · L racing line · V camera · C look back · Q/E look left/right · T telemetry · H halo · M mute · Esc menu</div>
+  <div id="hud-help">WASD/Arrows drive · Shift sharper steering · Space/X ERS (hold) · DRS automatic (F to shut) · Backspace flashback · P pit · L racing line · V camera · C look back · Q/E look left/right · T telemetry · H halo · M mute · Esc menu</div>
 </div>
 
 <!-- ===== PIT MENU ===== -->
@@ -97,7 +97,7 @@
     <div class="brand-line"></div>
     <h1 id="brand-title">FORMULA 1<span id="brand-sub">SIMULATOR</span></h1>
     <!-- the build's version: +0.01 with every build handed out -->
-    <span id="app-ver" title="Version">V2.97</span>
+    <span id="app-ver" title="Version">V2.98</span>
     <div id="menu-sub">Real circuits built from OpenStreetMap</div>
   </div>
   <div id="loading" class="hidden"><div class="ld"><i></i></div><span>Building the circuit from OpenStreetMap…</span></div>
@@ -185,6 +185,7 @@
             <div class="grid2">
               <div class="opt drv-only"><div class="lbl">Starting tyre</div><div class="seg k-seg" id="opt-tyre" data-tyre><button data-v="SOFT" class="c-soft sel">S</button><button data-v="MEDIUM" class="c-medium">M</button><button data-v="HARD" class="c-hard">H</button><button data-v="INTER" class="c-inter">I</button><button data-v="WET" class="c-wet">W</button></div></div>
               <div class="opt drv-only"><div class="lbl">Assists</div><div class="seg k-seg" id="opt-assist"><button data-v="full" class="sel">TC+ABS</button><button data-v="abs">ABS</button><button data-v="none">None</button></div></div>
+              <div class="opt drv-only"><div class="lbl">Keyboard steering</div><div class="seg k-seg" id="opt-steer"><button data-v="precise" class="sel" title="A / D turn gently; hold Shift for full lock">Precise</button><button data-v="classic" title="Every press goes to full lock">Classic</button></div></div>
               <div class="opt drv-only"><div class="lbl">Racing line (L)</div><div class="seg k-seg" id="opt-line"><button data-v="on" class="sel">On</button><button data-v="off">Off</button></div></div>
               <div class="opt drv-only"><div class="lbl">Flashbacks</div><div class="seg k-seg" id="opt-fb"><button data-v="off">Off</button><button data-v="inf" class="sel">Unlimited</button></div></div>
               <div class="opt"><div class="lbl">Volume</div><div class="vol-row"><input type="range" id="vol-menu" class="vol" min="0" max="100" step="1"><span class="vol-val"></span></div></div>
@@ -206,8 +207,8 @@
             </dl></div>
             <div class="su-keys drv-only"><div class="lbl">Controls · keyboard or gamepad</div><dl>
               <div><dt><kbd>WASD</kbd> <kbd>Arrows</kbd></dt><dd>Drive</dd></div>
-              <div><dt><kbd>Space</kbd></dt><dd>Handbrake</dd></div>
-              <div><dt><kbd>Shift</kbd> <kbd>X</kbd></dt><dd>ERS boost (hold)</dd></div>
+              <div><dt><kbd>Shift</kbd> + <kbd>A</kbd> <kbd>D</kbd></dt><dd>Steer sharper: full lock (A / D alone turn gently)</dd></div>
+              <div><dt><kbd>Space</kbd> <kbd>X</kbd></dt><dd>ERS boost (hold)</dd></div>
               <div><dt><kbd>F</kbd></dt><dd>Shut the DRS (it opens itself)</dd></div>
               <div><dt><kbd>Backspace</kbd></dt><dd>Flashback</dd></div>
               <div><dt><kbd>P</kbd></dt><dd>Pit stop</dd></div>

@@ -1,3 +1,17 @@
+# V2.98 (2026-12-09): keyboard steering with a gentle default and Shift for full lock; ERS on Space
+
+Asked for: "a and d are small turning rate and if you hold shift it becomes sharper? instead of always max", then
+"turn ers deployment to space bar (space bar no longer handbrake) and add this change".
+
+- A / D now turn to half the lock the speed allows: hold a key through a fast corner and the car takes a steady line,
+  instead of every press running to full lock. Hold Shift with A / D for all of it - hairpins, chicanes, a slide.
+  Letting go of Shift eases back to half; letting go of A / D centres, as before. Still speed-sensitive.
+- ERS deploy: Space (or X), held. Shift no longer deploys it, so the boost out of a corner never sharpens the steering.
+- No handbrake key any more.
+- The race settings have KEYBOARD STEERING: Precise (the new way, the default) or Classic (every press full lock).
+  Kept with the rest of your settings. A gamepad's stick is proportional already and is unchanged.
+- The controls list and the in-race help line say so.
+
 # V2.97 (2026-12-07): Hell you can stay in, and its circuit; your driver visible while you edit your look; the home fits a big screen
 
 Asked for: "Fully realize hell to be stayable, make there be like a hell track only accesible through hell and you race

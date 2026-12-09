@@ -577,7 +577,7 @@ function setTimeOfDay(mode) {
 // is ui/Motion.js's: only transform and opacity, nothing over 260 ms, none at all with reduced motion.
 // ---------------------------------------------------------------------------
 Kit.ensureMotion();
-const settings = { track: 'lasvegas', mode: 'quick', driver: null, tpTeam: null, len: 5, grid: 'quali', slot: 1, tyre: 'SOFT', weather: 'dry', time: 'night', assist: 'full', aggr: 1.0, diff: 75, stewards: 50, sc: 'on', fail: 'on', fb: 'inf', intro: 'on', rounds: 3, custom: { name: 'E. Esselink', color: '#00d4ff', tier: 1 } };
+const settings = { track: 'lasvegas', mode: 'quick', driver: null, tpTeam: null, len: 5, grid: 'quali', slot: 1, tyre: 'SOFT', weather: 'dry', time: 'night', assist: 'full', steer: 'precise', aggr: 1.0, diff: 75, stewards: 50, sc: 'on', fail: 'on', fb: 'inf', intro: 'on', rounds: 3, custom: { name: 'E. Esselink', color: '#00d4ff', tier: 1 } };
 /** AI pace slider (0-100) -> cornering commitment multiplier for every AI driver (0.94 .. 1.02; 75 = the tuned default) */
 const skillOf = (diff) => 0.94 + 0.08 * (diff / 100);
 const diffName = (d) => (d < 20 ? 'Rookie' : d < 40 ? 'Amateur' : d < 60 ? 'Semi-pro' : d < 80 ? 'Pro' : d < 95 ? 'Elite' : 'Legend');
@@ -636,6 +636,7 @@ wireSeg('opt-tyre', 'tyre', String);
 wireSeg('opt-weather', 'weather', String, (w) => { if (W.trackMesh) { setTimeOfDay(settings.time); applyWeather(weatherWetness(w)); } });
 wireSeg('opt-time', 'time', String, (t) => { if (W.trackMesh) { setTimeOfDay(t); applyWeather(weatherWetness(settings.weather)); } });
 wireSeg('opt-assist', 'assist', String);
+wireSeg('opt-steer', 'steer', String);   // (keyboard steering: precise - A / D half the lock, Shift all of it - or classic, every press full lock)
 wireSeg('opt-aggr', 'aggr', Number);
 wireSeg('opt-sc', 'sc');
 wireSeg('opt-fail', 'fail');
@@ -836,7 +837,7 @@ function outline(id) {
 
 // ---- your last set-up (a convenience kept in this browser only) -----------------------------------------------------
 const QUICK_KEY = 'f1sim-quick';
-const QUICK_FIELDS = ['track', 'mode', 'driver', 'tpTeam', 'len', 'grid', 'slot', 'tyre', 'weather', 'time', 'assist', 'aggr', 'diff', 'stewards', 'sc', 'fail', 'fb'];
+const QUICK_FIELDS = ['track', 'mode', 'driver', 'tpTeam', 'len', 'grid', 'slot', 'tyre', 'weather', 'time', 'assist', 'aggr', 'diff', 'stewards', 'sc', 'fail', 'fb', 'steer'];
 /** this quick race or time trial's set-up, kept for the home's RACE AGAIN and the next visit to the settings */
 function saveQuick() {
   const o = { v: 1 }; for (const k of QUICK_FIELDS) o[k] = settings[k];
@@ -5940,7 +5941,7 @@ function frame(now) {
   const halted = (PHOTO.on ? !PHOTO.live : S.paused) || hud.pit.open || !!S.fb || NEWS.fading || !!S.simming || (TP.on && (TP.paused || !!TP.form)) || (!!TP.rep && !TP.rep.win) || !!TP.hl;   // (TP.form: the formation lap - the race itself waits on the grid)   // (a whole-picture replay - the highlights: the race holds; one in its window does not)
 
   if (d && !halted) {
-    input.update(dt, p ? p.speed : 0);
+    input.classic = settings.steer === 'classic'; input.update(dt, p ? p.speed : 0);
     // the crash director slows the race (the camera and the screen keep real time); the player's controls are off
     // while the wreck is still moving - the steering nudges it (aftertouch)
     const ts = crashCam.on ? crashCam.timeScale : 1, sdt = dt * ts, crashing = crashCam.on && !crashCam.resolved;
