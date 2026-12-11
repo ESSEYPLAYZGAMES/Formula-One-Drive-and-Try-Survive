@@ -1,3 +1,11 @@
+# V2.99 (2026-12-11): the driver hub's top bar uses its whole width
+
+Asked for: "fix the top bar so it takes the whole width".
+
+- The bar ran edge to edge but everything on it was packed to the left - the name squeezed into 148 px and cut off,
+  the race button and MENU straight after the icons, the right half empty. Now the name and team take the room they
+  need (up to 380 px), the pills are a little roomier, and RACE (wider) and MENU sit at the far right end.
+
 # V2.98 (2026-12-09): keyboard steering with a gentle default and Shift for full lock; ERS on Space
 
 Asked for: "a and d are small turning rate and if you hold shift it becomes sharper? instead of always max", then
